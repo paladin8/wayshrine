@@ -7,7 +7,7 @@ import { PILGRIMS_WAKE_STARS, REGION_SIZE, capabilitiesForCount, canTraverse, cr
  */
 export interface GameState {
   readonly seed: string;
-  /** Ids of regions whose shrines have been restored. */
+  /** Ids of restored regions, in the order their shrines were restored. */
   readonly restored: ReadonlySet<string>;
   /** Ids of regions the player has seen; drives what the map reveals. */
   readonly explored: ReadonlySet<string>;
@@ -265,7 +265,7 @@ export function serialize(state: GameState): SaveV5 {
   return {
     v: 5,
     seed: state.seed,
-    restored: [...state.restored].sort(),
+    restored: [...state.restored],
     explored: [...state.explored].sort(),
     collected: [...state.collected],
     revealedLandmarks: [...state.revealedLandmarks],

@@ -395,9 +395,17 @@ function startGame(
   });
   const backpack = createBackpack(container, hud.backpackButton, () => cues.play("backpack-open"));
   const completion = createJourneyCompletion(container, stage.groundDirection);
+  const landmarkIdsByRegion = new Map(world.landmarks.map(region => [region.id, region.landmark!.id]));
   const notebook = createNotebook(container, hud.landmarkButton, {
-    all: world.landmarks.map((region) => region.landmark!.id),
-    restored: () => world.landmarks.filter((region) => isRestored(state, region)).map((region) => region.landmark!.id),
+    all: [...landmarkIdsByRegion.values()],
+    restored: () => {
+      const ids: string[] = [];
+      for (const regionId of state.restored) {
+        const landmarkId = landmarkIdsByRegion.get(regionId);
+        if (landmarkId !== undefined) ids.push(landmarkId);
+      }
+      return ids;
+    },
     starMap: () => projectStarMap(world.landmarks, stage.groundDirection),
     debug,
     language: () => settings.get().language,

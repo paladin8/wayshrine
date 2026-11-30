@@ -14,7 +14,6 @@ function allText(m: Messages): string[] {
     m.blocked("X", "Y"),
     m.landmarksRestored(7),
     ...Object.values(m.notebook).filter((v): v is string => typeof v === "string"),
-    m.notebook.entryNumber(7),
     ...Object.values(m.backpack),
     m.completion.title,
     m.completion.summary(LANDMARKS.length),

@@ -102,7 +102,6 @@ export const en: Messages = {
   notebook: {
     title: "Travel journal",
     starMap: "Star map",
-    entryNumber: (number) => `No. ${number}`,
     empty: "Your journal is empty. Restore a landmark to record your first visit.",
     travel: "Return here",
     locked: "Not yet restored",

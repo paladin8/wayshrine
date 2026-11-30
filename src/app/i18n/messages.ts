@@ -29,7 +29,6 @@ export interface Messages {
   readonly notebook: {
     readonly title: string;
     readonly starMap: string;
-    readonly entryNumber: (number: number) => string;
     readonly empty: string;
     readonly travel: string;
     /** Debug only: marks a landmark the player has not restored yet. */

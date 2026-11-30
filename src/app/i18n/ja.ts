@@ -97,7 +97,6 @@ export const ja: Messages = {
   notebook: {
     title: "旅の日記",
     starMap: "星図",
-    entryNumber: (number) => `第${number}番`,
     empty: "名所をよみがえらせると、ここに旅の記録が残ります。",
     travel: "ここへ戻る",
     locked: "まだよみがえっていません",

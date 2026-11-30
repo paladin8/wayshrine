@@ -76,11 +76,12 @@ describe("game state", () => {
     expect(restoreShrine(once, landmark(0))).toBe(once);
   });
 
-  it("round-trips through a save", () => {
-    const s = withLandmarks(3);
+  it("round-trips through a save in restoration order", () => {
+    const regions = world.landmarks.slice(0, 3).sort((a, b) => a.id < b.id ? 1 : -1);
+    const s = regions.reduce(restoreShrine, newGame(world.seed));
     const loaded = deserialize(JSON.parse(JSON.stringify(serialize(s))));
     expect(loaded.seed).toBe(s.seed);
-    expect([...loaded.restored].sort()).toEqual([...s.restored].sort());
+    expect([...loaded.restored]).toEqual(regions.map(region => region.id));
   });
 
   it("records the first climb once, survives reload, and defaults old saves to unused", () => {

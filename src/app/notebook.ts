@@ -13,9 +13,9 @@ export interface Notebook {
 }
 
 export interface NotebookSource {
-  /** Every landmark id, in book order. */
+  /** Every landmark id, also used to list locked entries in debug mode. */
   readonly all: readonly string[];
-  /** The ids the player has restored. */
+  /** Landmark ids in the order the player restored them. */
   readonly restored: () => readonly string[];
   readonly starMap: () => readonly StarMapPoint[];
   /** Debug: lists unrestored landmarks too, grayed out. Travel is always offered. */
@@ -100,7 +100,6 @@ const CSS = `
 .nb-entry{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px 0 4px}
 .nb-entry+.nb-entry{border-top:1px dashed #8a6b3a44;padding-top:clamp(8px,1.6vh,14px)}
 .nb-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 2px;line-height:1.15}
-.nb-no{font:14px ${UI_FONT};letter-spacing:.08em;color:#9a8566;font-variant-numeric:tabular-nums}
 .nb-name{margin:0;font-weight:400;font-size:clamp(19px,3.4vh,26px);color:#2b2a4a}
 .nb-name.en{font-family:${HAND_EN}}
 .nb-name.ja,.nb-alt.ja{font-family:${HAND_JA}}
@@ -144,7 +143,7 @@ const CSS = `
 .nb-go{all:unset;box-sizing:border-box;align-self:flex-end;cursor:pointer;margin-top:4px;padding:3px 12px;border:2px solid #b64e3d;border-radius:5px;color:#b64e3d;font:15px ${HAND_EN};letter-spacing:.02em;transform:rotate(-2deg);opacity:.92;transition:background .12s,color .12s}
 .nb-go:lang(ja){font-family:${HAND_JA};font-size:14px}
 .nb-go:hover{background:#b64e3d;color:#fbf3e2}
-.nb-entry.locked .nb-name,.nb-entry.locked .nb-alt,.nb-entry.locked .nb-no{color:#8d8a84}
+.nb-entry.locked .nb-name,.nb-entry.locked .nb-alt{color:#8d8a84}
 .nb-entry.locked{filter:grayscale(1);opacity:.62}
 .nb-entry.locked .nb-body{font-style:italic;color:#8d8a84;font-family:${UI_FONT};font-size:13px}
 .nb-entry.locked .nb-go{border-color:#8d8a84;color:#6d6a64}
@@ -221,8 +220,6 @@ const CSS = `
 
 interface Item {
   readonly id: string;
-  /** 1-based position in the overall order. */
-  readonly no: number;
   readonly restored: boolean;
 }
 
@@ -256,9 +253,13 @@ export function createNotebook(container: HTMLElement, opener: HTMLElement, sour
   let sheetsPerSpread = narrow.matches ? 1 : 2;
   const viewNow = (): View => {
     const have = new Set(source.restored());
-    const all = source.all.map((id, i) => ({ id, no: i + 1, restored: have.has(id) }));
-    const list = source.debug ? all : all.filter((item) => item.restored);
-    const hasStarMap = all.length > 0 && all.every((item) => item.restored);
+    const list: Item[] = Array.from(have, id => ({ id, restored: true }));
+    if (source.debug) {
+      for (const id of source.all) {
+        if (!have.has(id)) list.push({ id, restored: false });
+      }
+    }
+    const hasStarMap = source.all.length > 0 && source.all.every(id => have.has(id));
     const pages = Math.max(1, Math.ceil(list.length / entriesPerPage)) + Number(hasStarMap);
     return { list, pages, entriesPerPage, hasStarMap, language: source.language() };
   };
@@ -275,7 +276,6 @@ export function createNotebook(container: HTMLElement, opener: HTMLElement, sour
     const t = messagesFor(language);
     const node = el("div", item.restored ? "nb-entry" : "nb-entry locked", parent);
     const head = el("div", "nb-head", node);
-    el("span", "nb-no", head).textContent = t.notebook.entryNumber(item.no);
     const name = el("h3", `nb-name ${language}`, head);
     name.lang = language;
     name.textContent = t.landmarkNames[item.id] ?? item.id;
