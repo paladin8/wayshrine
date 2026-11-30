@@ -101,7 +101,7 @@ const MOVEMENT_CUES: Readonly<Partial<Record<Biome, CueId>>> = {
 const MOVEMENT_FADE_IN = 0.65;
 const MOVEMENT_FADE_OUT = 0.85;
 type GearReveal = keyof Messages["gearReveal"];
-const GEAR_REVEAL_SECONDS = 3;
+const GEAR_REVEAL_SECONDS = 5;
 const WELCOME_SECONDS = 8;
 const GEAR_THEMES = {
   boat: MUSIC_SETS[1],
@@ -457,6 +457,10 @@ function startGame(
   } | null = null;
   let welcomeLeft = isNew ? WELCOME_SECONDS : 0;
   let gearReveal: { gear: GearReveal; left: number } | null = null;
+  const showGearReveal = (gear: GearReveal): void => {
+    gearReveal = { gear, left: GEAR_REVEAL_SECONDS };
+    cues.play("gear-unlock");
+  };
   let pendingCompletion: Region | null = null;
   const wakes = new Map<string, RestorationWake>();
   let finalMusicPending = false;
@@ -731,7 +735,7 @@ function startGame(
     };
     const previewGearUnlock = (gear: GearReveal): void => {
       beginPreview();
-      gearReveal = { gear, left: GEAR_REVEAL_SECONDS };
+      showGearReveal(gear);
       if (gear === "pilgrimsWake") finalMusicPending = true;
     };
     const previewFirstVoyage = (): void => {
@@ -1274,7 +1278,7 @@ function startGame(
       awakening.t += dt;
       const f = awakeningFrame(awakening.t, awakening.kind, awakening);
       if (f.done) {
-        if (awakening.unlocksGear) gearReveal = { gear: awakening.unlocksGear, left: GEAR_REVEAL_SECONDS };
+        if (awakening.unlocksGear) showGearReveal(awakening.unlocksGear);
         awakening = null;
       } else {
         scene = { regionId: awakening.regionId, progress: f.progress, zoom: f.zoom };
