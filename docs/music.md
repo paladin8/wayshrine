@@ -81,9 +81,9 @@ Under way the ship uses the same rowing loop as the skiff (`MOVEMENT_CUES.sea`);
 
 ## Pilgrim’s Wake
 
-Restoring the 58th landmark unlocks Pilgrim’s Wake. Its landmark swell hands off directly to **Road Through Sunlit Fields**, which stays selected in Auto after reload. Later passive restorations leave the background alone and play no restoration swell.
+Restoring the 58th landmark unlocks Pilgrim’s Wake. The first time the traveller uses it in a dormant ordinary shrine region, they pause while the camera pulls back and the wave spreads from them. The background crossfades to **Road Through Sunlit Fields**, which stays selected in Auto after reload. Every wake starts with a soft chime and golden sparks. On later restorations the traveller keeps moving, and the camera and soundtrack follow normal exploration.
 
-In **Gear acquisition**, **Preview Pilgrim’s Wake unlock** shows the unlock message and previews the handoff to the final theme.
+In **Gear acquisition**, **Preview Pilgrim’s Wake unlock** shows the unlock message. **Preview Pilgrim’s Wake first use** plays the wave and music handoff without marking the ability used.
 
 ## Journey finale
 

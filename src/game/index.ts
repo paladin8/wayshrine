@@ -22,6 +22,7 @@ export {
   recordGetaUse,
   recordLanternUse,
   recordSnowshoeUse,
+  recordPilgrimsWakeUse,
   resetGame,
   resetShrines,
   restoreShrine,

@@ -27,6 +27,7 @@ export interface GameState {
   readonly ashSandalsUsed: boolean;
   /** The first ship departure ceremony has been completed in this save. */
   readonly shipLaunched: boolean;
+  readonly pilgrimsWakeUsed: boolean;
 }
 
 /** A region counts as seen when the player is within this distance of its shrine. Small at first: about what the camera shows. */
@@ -39,7 +40,7 @@ export const WAKE_REVEAL_DISTANCE = 110;
 const RUBBINGS_PER_REVEAL = 7;
 
 export function newGame(seed: string): GameState {
-  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false };
+  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false };
 }
 
 /** Restores a region's shrine. Restoring twice has no further effect. */
@@ -148,6 +149,11 @@ export function recordShipLaunch(state: GameState): GameState {
   return state.shipLaunched ? state : { ...state, shipLaunched: true };
 }
 
+/** Records the first region restored by Pilgrim’s Wake and unlocks its music. */
+export function recordPilgrimsWakeUse(state: GameState): GameState {
+  return state.pilgrimsWakeUsed ? state : { ...state, pilgrimsWakeUsed: true };
+}
+
 /** Records the first step with snowshoes. */
 export function recordSnowshoeUse(state: GameState): GameState {
   return state.snowshoesUsed ? state : { ...state, snowshoesUsed: true };
@@ -183,8 +189,8 @@ export function unrestoreShrine(state: GameState, region: Region): GameState {
 
 /** Un-restores every shrine, keeping what has been explored. For debugging. */
 export function resetShrines(state: GameState): GameState {
-  if (state.restored.size === 0 && state.revealedLandmarks.size === 0 && state.shrineCredits === 0 && !state.boatLaunched && !state.snowshoesUsed && !state.climbingUsed && !state.getaUsed && !state.lanternUsed && !state.ashSandalsUsed && !state.shipLaunched) return state;
-  return { ...state, restored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false };
+  if (state.restored.size === 0 && state.revealedLandmarks.size === 0 && state.shrineCredits === 0 && !state.boatLaunched && !state.snowshoesUsed && !state.climbingUsed && !state.getaUsed && !state.lanternUsed && !state.ashSandalsUsed && !state.shipLaunched && !state.pilgrimsWakeUsed) return state;
+  return { ...state, restored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false };
 }
 
 /** Back to a brand-new game on the same seed. For debugging. */
@@ -250,6 +256,7 @@ export interface SaveV4 extends Omit<SaveV3, "v"> {
 
 export interface SaveV5 extends Omit<SaveV4, "v"> {
   readonly v: 5;
+  readonly pilgrimsWakeUsed?: boolean;
 }
 
 export type SaveData = SaveV1 | SaveV2 | SaveV3 | SaveV4 | SaveV5;
@@ -277,6 +284,7 @@ export function serialize(state: GameState): SaveV5 {
     lanternUsed: state.lanternUsed,
     ashSandalsUsed: state.ashSandalsUsed,
     shipLaunched: state.shipLaunched,
+    pilgrimsWakeUsed: state.pilgrimsWakeUsed,
   };
 }
 
@@ -314,6 +322,7 @@ export function deserialize(data: SaveData, world?: World): GameState {
       lanternUsed: data.lanternUsed === true,
       ashSandalsUsed: data.ashSandalsUsed === true,
       shipLaunched: data.shipLaunched === true,
+      pilgrimsWakeUsed: v === 5 && data.pilgrimsWakeUsed === true,
     }, current);
   }
   if (state.restored.size === 0) return revealLandmarks(state, current);

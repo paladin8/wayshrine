@@ -26,6 +26,7 @@ export interface DebugActions {
   readonly previewShipUnlock: () => void;
   readonly previewShipUse: () => void;
   readonly previewPilgrimsWake: () => void;
+  readonly previewFirstPilgrimsWake: () => void;
 }
 
 const CSS = `
@@ -130,6 +131,7 @@ export function createDebugPanel(container: HTMLElement, actions: DebugActions, 
   preview("Preview ship unlock", actions.previewShipUnlock);
   preview("Preview first sailing", actions.previewShipUse);
   preview("Preview Pilgrim’s Wake unlock", actions.previewPilgrimsWake);
+  preview("Preview Pilgrim’s Wake first use", actions.previewFirstPilgrimsWake);
   dialog.appendChild(content);
   container.append(style, panel, dialog);
 

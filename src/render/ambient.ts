@@ -166,6 +166,16 @@ export function createAmbient(
     paint(p, GOLD, rand(4, 7), 0.9);
   }
 
+  function spawnWakeSparks(wake: RestorationWake, slot: number): void {
+    if (slot < 0) return;
+    const { x, z } = wake.origin;
+    const ground = terrain.groundAt(x, z);
+    const spark = spawn(glow.particles[slot]!, Kind.Front, x + rand(-0.65, 0.65), z + rand(-0.65, 0.65), ground + rand(0.45, 1.5), ground);
+    spark.maxAge = rand(0.65, 1.25);
+    spark.vy = rand(0.45, 1.35);
+    paint(spark, GOLD, rand(9, 18), 0.85);
+  }
+
   function spawnFront(regionId: string, progress: number, glowFreeFront: number, wake?: RestorationWake): void {
     const radius = frontRadius(progress, wake?.extent);
     if (radius === null || radius < 0 || glowFreeFront < 0) return;
@@ -228,6 +238,7 @@ export function createAmbient(
       }
       for (const [regionId, wake] of view.wakes ?? []) {
         for (let i = 0; i < 4; i++) spawnFront(regionId, wake.progress, front.free(), wake);
+        if (wake.progress < 0.12 && Math.random() < dt * 42) spawnWakeSparks(wake, front.free());
       }
 
       const scale = pixelScale() * (1 - 0.3 * view.zoom);

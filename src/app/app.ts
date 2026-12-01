@@ -41,6 +41,7 @@ import {
   recordGetaUse,
   recordLanternUse,
   recordSnowshoeUse,
+  recordPilgrimsWakeUse,
   nextShrine,
   requirementOf,
   resetGame,
@@ -114,6 +115,17 @@ const GEAR_THEMES = {
   pilgrimsWake: FINAL_MUSIC,
 } satisfies Record<GearReveal, MusicSet>;
 const PILGRIMS_WAKE_SECONDS = 6;
+const PILGRIMS_WAKE_MUSIC_AT = 0.55;
+const PILGRIMS_WAKE_ZOOM = 0.7;
+
+function pilgrimsWakeZoom(progress: number, initialZoom: number): number {
+  const elapsed = progress * PILGRIMS_WAKE_SECONDS;
+  const peak = Math.max(initialZoom, PILGRIMS_WAKE_ZOOM);
+  const pullback = Math.min(1, elapsed / 1.25);
+  const returnToPlayer = Math.max(0, (elapsed - 4.3) / (PILGRIMS_WAKE_SECONDS - 4.3));
+  const zoom = initialZoom + (peak - initialZoom) * pullback * pullback * (3 - 2 * pullback);
+  return zoom * (1 - returnToPlayer * returnToPlayer * (3 - 2 * returnToPlayer));
+}
 const OVERVIEW_SECONDS = 3;
 const OVERVIEW_FADE_SECONDS = 0.5;
 
@@ -463,7 +475,12 @@ function startGame(
   };
   let pendingCompletion: Region | null = null;
   const wakes = new Map<string, RestorationWake>();
-  let finalMusicPending = false;
+  let pilgrimsWakeMoment: {
+    readonly regionId: string;
+    readonly wake: RestorationWake;
+    readonly initialZoom: number;
+    readonly preview: boolean;
+  } | null = null;
   let boatVoyage: { readonly path: BoatLaunch; readonly preview: boolean; t: number } | null = null;
   let shipVoyage: { readonly path: ShipLaunch; readonly preview: boolean; t: number } | null = null;
   let trainRide: {
@@ -488,15 +505,16 @@ function startGame(
   let ashMoment: { t: number } | null = null;
   let gearMusic: { from: MusicSet; to: MusicSet; switchAt: number; t: number } | null = null;
   const gearAnimating = (): boolean => boatVoyage !== null || shipVoyage !== null || snowshoeMoment !== null
-    || climbMoment !== null || getaMoment !== null || lanternMoment !== null || ashMoment !== null;
+    || climbMoment !== null || getaMoment !== null || lanternMoment !== null || ashMoment !== null || pilgrimsWakeMoment !== null;
   const momentBusy = (): boolean => trainRide !== null || awakening !== null || gearAnimating()
     || (gearReveal !== null && gearReveal.gear !== "pilgrimsWake");
   let lastRestored: GameState["restored"] | undefined;
   let restoredLandmarks: readonly string[] = [];
+  const hasUsedPilgrimsWake = (): boolean => state.pilgrimsWakeUsed && restoredLandmarks.length >= PILGRIMS_WAKE_STARS;
   /** Themes are earned per world. A saved choice may belong to another seed. */
   const earnedMusicSets = (): readonly boolean[] => [
     true, state.boatLaunched, state.snowshoesUsed, state.climbingUsed, state.getaUsed,
-    state.lanternUsed, state.ashSandalsUsed, state.shipLaunched, restoredLandmarks.length >= PILGRIMS_WAKE_STARS,
+    state.lanternUsed, state.ashSandalsUsed, state.shipLaunched, hasUsedPilgrimsWake(),
   ];
   const musicSetIndex = (set: MusicSet): number => MUSIC_SETS.findIndex((candidate) => candidate === set);
   const selectedMusicSet = (progression = progressionMusicSet()): MusicSet => {
@@ -509,7 +527,7 @@ function startGame(
   /** Moves on to the next unlocked theme, and back to following progression after the newest one. */
   const cycleMusic = (): void => {
     music.unlock();
-    if (momentBusy() || gearMusic || finalMusicPending) return;
+    if (momentBusy() || gearMusic) return;
     const progression = progressionMusicSet();
     const playing = musicSetIndex(selectedMusicSet(progression));
     const next = MUSIC_SETS[nextTheme(unlockedThemes(earnedMusicSets(), playing), playing)] ?? progression;
@@ -517,7 +535,7 @@ function startGame(
   };
   const progressionMusicSet = (): MusicSet => musicSetFor(
     state.boatLaunched, state.snowshoesUsed, state.climbingUsed, state.getaUsed,
-    state.lanternUsed, state.ashSandalsUsed, state.shipLaunched, restoredLandmarks.length >= PILGRIMS_WAKE_STARS,
+    state.lanternUsed, state.ashSandalsUsed, state.shipLaunched, hasUsedPilgrimsWake(),
   );
   const startGearMusic = (gear: GearReveal, switchAt = 0, preview = false): number => {
     const to = GEAR_THEMES[gear];
@@ -588,7 +606,11 @@ function startGame(
     gearReveal = null;
     welcomeLeft = 0;
     gearMusic = null;
-    finalMusicPending = false;
+    if (pilgrimsWakeMoment) {
+      if (pilgrimsWakeMoment.preview) wakes.delete(pilgrimsWakeMoment.regionId);
+      cues.stop("pilgrims-wake", 0.2);
+      pilgrimsWakeMoment = null;
+    }
     boatVoyage = null;
     shipVoyage = null;
     snowshoeMoment = null;
@@ -675,6 +697,21 @@ function startGame(
     saveGame(state);
   };
 
+  const startPilgrimsWake = (region: Region, preview = false): void => {
+    const wake = createRestorationWake(region, pos);
+    wakes.set(region.id, wake);
+    if (preview || !state.pilgrimsWakeUsed) {
+      pilgrimsWakeMoment = { regionId: region.id, wake, initialZoom: overviewZoomAt(overviewTime), preview };
+      overviewTime = OVERVIEW_SECONDS;
+      startGearMusic("pilgrimsWake", PILGRIMS_WAKE_MUSIC_AT);
+    }
+    cues.play("pilgrims-wake");
+    if (!preview) {
+      state = recordPilgrimsWakeUse(state);
+      restore(region.id);
+    }
+  };
+
   const readMonument = (id: string): void => {
     const collected = collectMonument(state, id);
     if (collected !== state) {
@@ -710,10 +747,10 @@ function startGame(
       awakening = null;
       ALL_AWAKENING_CUES.forEach((id) => cues.stop(id, 0.3));
     }
+    if (pilgrimsWakeMoment?.regionId === region.id) stopGearMoments();
     state = revealLandmarks(unrestoreShrine(state, region), world);
     wakes.delete(region.id);
     if (region.landmark) pendingCompletion = null;
-    if (finalMusicPending && landmarksRestored(state, world) < PILGRIMS_WAKE_STARS) finalMusicPending = false;
     saveGame(state);
     // A lost ability may leave the player standing where they can no longer be.
     pos = safePosition(terrain, capabilitiesOf(state, world), pos);
@@ -736,7 +773,6 @@ function startGame(
     const previewGearUnlock = (gear: GearReveal): void => {
       beginPreview();
       showGearReveal(gear);
-      if (gear === "pilgrimsWake") finalMusicPending = true;
     };
     const previewFirstVoyage = (): void => {
       const caps = new Set<Capability>(["boat"]);
@@ -822,6 +858,15 @@ function startGame(
       previewShipUnlock: () => previewGearUnlock("ship"),
       previewShipUse: previewFirstSailing,
       previewPilgrimsWake: () => previewGearUnlock("pilgrimsWake"),
+      previewFirstPilgrimsWake: () => {
+        beginPreview();
+        let region = world.regionAt(pos.x, pos.z);
+        if (region.landmark) {
+          pos = startPosition(terrain);
+          region = world.regionAt(pos.x, pos.z);
+        }
+        if (!region.landmark) startPilgrimsWake(region, true);
+      },
       previewClimbUse: () => {
         beginPreview();
         climbMoment = { t: startGearMusic("climbing", 0, true) };
@@ -909,7 +954,6 @@ function startGame(
           : count === CAPABILITY_THRESHOLDS.ashSandals ? "ashSandals"
           : count === CAPABILITY_THRESHOLDS.ship ? "ship"
           : count === PILGRIMS_WAKE_STARS ? "pilgrimsWake" : null;
-        if (unlocksGear === "pilgrimsWake") finalMusicPending = true;
         const initialZoom = overviewZoomAt(overviewTime);
         overviewTime = OVERVIEW_SECONDS;
         awakening = { regionId: region.id, kind, t: 0, initialZoom, caption: 0, captionOff: false, unlocksGear, backgroundTrack };
@@ -1121,13 +1165,6 @@ function startGame(
       moving = Math.hypot(from.x - moved.pos.x, from.z - moved.pos.z) > 0.001;
       pos = moved.pos;
       facing = Math.atan2(dir.x, dir.z);
-      if (moving && restoredLandmarks.length >= PILGRIMS_WAKE_STARS && !boatTrial && !shipTrial) {
-        const entered = world.regionAt(pos.x, pos.z);
-        if (!entered.landmark && !isRestored(state, entered)) {
-          wakes.set(entered.id, createRestorationWake(entered, pos));
-          restore(entered.id);
-        }
-      }
       const biomeNow = terrain.tileAtPoint(pos.x, pos.z).biome;
       if (caps.has("boat") && !state.boatLaunched && !boatTrial && !onWater(terrain, from) && biomeNow === "water") {
         startVoyage(planBoatLaunch(terrain, caps, obstacles, from, pos));
@@ -1158,6 +1195,13 @@ function startGame(
         saveGame(state);
         climbMoment = { t: startGearMusic("climbing") };
         facing = Math.atan2(dir.x, dir.z);
+      }
+      if (moving && restoredLandmarks.length >= PILGRIMS_WAKE_STARS && !gearAnimating() && !boatTrial && !shipTrial) {
+        const entered = world.regionAt(pos.x, pos.z);
+        if (!entered.landmark && !isRestored(state, entered)) {
+          startPilgrimsWake(entered);
+          if (pilgrimsWakeMoment) moving = false;
+        }
       }
       if (moved.blockedBy) {
         blockedBy = moved.blockedBy;
@@ -1272,6 +1316,7 @@ function startGame(
     }
 
     for (const wake of wakes.values()) wake.progress = Math.min(1, wake.progress + dt / PILGRIMS_WAKE_SECONDS);
+    if (pilgrimsWakeMoment && pilgrimsWakeMoment.wake.progress === 1) pilgrimsWakeMoment = null;
 
     let scene: { regionId: string; progress: number; zoom: number } | undefined;
     if (awakening) {
@@ -1286,7 +1331,7 @@ function startGame(
     }
 
     // Let the final landmark ceremony finish before opening the chart.
-    if (pendingCompletion && !momentBusy() && !modalOpen() && !gearReveal && !finalMusicPending) {
+    if (pendingCompletion && !momentBusy() && !modalOpen() && !gearReveal) {
       showCompletion(pendingCompletion);
       pendingCompletion = null;
       moving = false;
@@ -1392,14 +1437,7 @@ function startGame(
     if (gearMusic) {
       gearMusic.t += dt;
       // Let the new theme finish fading in before returning to the saved selection.
-      const unlockingWake = awakening?.unlocksGear === "pilgrimsWake" || gearReveal?.gear === "pilgrimsWake";
-      if (!gearAnimating() && !unlockingWake && gearMusic.t >= gearMusic.switchAt + GEAR_FADE_SECONDS) gearMusic = null;
-    }
-    // The threshold landmark hands the score off directly from its swell.
-    if (finalMusicPending && !audible.includes(AWAKENING_SWELLS.landmark)) {
-      startGearMusic("pilgrimsWake");
-      music.setTrack(FINAL_MUSIC.background, 0.1, "cut");
-      finalMusicPending = false;
+      if (!gearAnimating() && gearMusic.t >= gearMusic.switchAt + GEAR_FADE_SECONDS) gearMusic = null;
     }
     const background = selectedMusicSet();
     if (completion.isOpen()) {
@@ -1407,10 +1445,9 @@ function startGame(
     } else if (trainRide && (railFrame?.windowView || trainRide.t >= TRAIN_BOARD_SECONDS)) {
       // Start with the window reveal and keep the one-shot selected until disembarking.
       music.setTrack(FUJI_RIDE_TRACK, 0.8);
-    } else if (!finalMusicPending) {
-      const restorationTrack = awakening?.unlocksGear === "pilgrimsWake" ? undefined : awakening?.backgroundTrack;
+    } else {
       const switching = gearMusic && gearMusic.t >= gearMusic.switchAt;
-      music.setTrack(restorationTrack ?? background.background, switching ? GEAR_FADE_SECONDS : undefined);
+      music.setTrack(awakening?.backgroundTrack ?? background.background, switching ? GEAR_FADE_SECONDS : undefined);
     }
     const swellDuck = ALL_AWAKENING_CUES.some((id) => audible.includes(id)) ? SWELL_DUCK : 1;
     music.setDuck(swellDuck);
@@ -1431,10 +1468,13 @@ function startGame(
       progress: lightingProgress,
       flame: Math.min(1, Math.max(0, (lightingProgress - LANTERN_IGNITION_AT) / 0.12)),
     };
+    const cameraZoom = pilgrimsWakeMoment
+      ? pilgrimsWakeZoom(pilgrimsWakeMoment.wake.progress, pilgrimsWakeMoment.initialZoom)
+      : overviewZoomAt(overviewTime);
     railView?.(railFrame, railPreparing, t.railway);
     stage.render(dt, {
       player: railPlayer, facing, state: trainRide?.visibleState ?? state,
-      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: settings.get().character, capabilities: caps, overviewZoom: overviewZoomAt(overviewTime), awakening: scene, wakes,
+      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: settings.get().character, capabilities: caps, overviewZoom: cameraZoom, awakening: scene, wakes,
       lighting,
       voyage: voyageFrame,
       train: railFrame,
