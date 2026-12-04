@@ -55,6 +55,7 @@ export {
   SWELL_CREST,
   SWELL_CRESTS,
   SWELL_LAG,
+  advanceRestorationWake,
   awakeningFrame,
   awakeningTotal,
   captionTarget,

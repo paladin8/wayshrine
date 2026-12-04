@@ -18,6 +18,7 @@ export const WAVE_EXTENT = 52;
 export interface RestorationWake {
   readonly origin: Point;
   readonly extent: number;
+  elapsed: number;
   progress: number;
 }
 
@@ -26,6 +27,7 @@ export function createRestorationWake(region: Region, origin: Point): Restoratio
   return {
     origin: { ...origin },
     extent: Math.hypot(origin.x - region.site.x, origin.z - region.site.z) + REGION_REACH,
+    elapsed: 0,
     progress: 0,
   };
 }

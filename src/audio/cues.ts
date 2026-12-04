@@ -1,4 +1,5 @@
 const base = import.meta.env.BASE_URL;
+const AWAKENING_BURST_URL = `${base}audio/cues/awakening-burst.mp3`;
 const MOVEMENT_GAIN = 0.32;
 /** Footsteps sit a quarter below the other movement sounds. */
 const FOOTSTEP_GAIN = MOVEMENT_GAIN * 0.75;
@@ -10,6 +11,8 @@ export type CueId = (typeof CUE_IDS)[number];
 export interface CueInfo {
   readonly url: string;
   readonly loop?: boolean;
+  /** Playback offset in seconds for a cue that shares a padded recording. */
+  readonly startAt?: number;
   /** Fixed multiplier on top of the sound-effects slider. */
   readonly gain?: number;
 }
@@ -19,7 +22,7 @@ export const CUES: Readonly<Record<CueId, CueInfo>> = {
   "radiant-arrival": { url: `${base}audio/cues/radiant-arrival.mp3` },
   "winter-light-restored": { url: `${base}audio/cues/winter-light-restored.mp3` },
   "basalt-restoration": { url: `${base}audio/cues/basalt-restoration.mp3` },
-  "awakening-burst": { url: `${base}audio/cues/awakening-burst.mp3` },
+  "awakening-burst": { url: AWAKENING_BURST_URL },
   "haiku-bell": { url: `${base}audio/cues/haiku-bell.wav`, gain: 0.65 },
   "haiku-cicadas": { url: `${base}audio/cues/haiku-cicadas.wav`, loop: true, gain: 0.36 },
   "shrine-travel": { url: `${base}audio/cues/shrine-travel.mp3` },
@@ -30,7 +33,7 @@ export const CUES: Readonly<Record<CueId, CueInfo>> = {
   "box-open": { url: `${base}audio/cues/box-open.mp3` },
   "backpack-open": { url: `${base}audio/cues/backpack-open.wav`, gain: 0.72 },
   "gear-unlock": { url: `${base}audio/cues/gear-unlock.mp3` },
-  "pilgrims-wake": { url: `${base}audio/cues/pilgrims-wake.wav`, gain: 0.7 },
+  "pilgrims-wake": { url: AWAKENING_BURST_URL, startAt: 1.42 },
   // Mastered about 1.2 dB hotter than the voyage cue; 0.5 (-6 dB) sits it well below that.
   "walk-meadow": { url: `${base}audio/cues/walk-meadow.wav`, loop: true, gain: FOOTSTEP_GAIN },
   "walk-snow": { url: `${base}audio/cues/walk-snow.wav`, loop: true, gain: FOOTSTEP_GAIN * 1.75 },

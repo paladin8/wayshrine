@@ -238,7 +238,7 @@ export function createAmbient(
       }
       for (const [regionId, wake] of view.wakes ?? []) {
         for (let i = 0; i < 4; i++) spawnFront(regionId, wake.progress, front.free(), wake);
-        if (wake.progress < 0.12 && Math.random() < dt * 42) spawnWakeSparks(wake, front.free());
+        if (wake.elapsed < 0.72 && Math.random() < dt * 42) spawnWakeSparks(wake, front.free());
       }
 
       const scale = pixelScale() * (1 - 0.3 * view.zoom);

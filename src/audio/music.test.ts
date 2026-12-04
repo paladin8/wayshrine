@@ -113,6 +113,40 @@ describe("music", () => {
     expect(music.status().voices).toHaveLength(1);
   });
 
+  it("stages a transition: fades the old track out, rests, then starts the new one from the top and fades it in", () => {
+    const { music, made } = setup();
+    const steps = (n: number) => { for (let i = 0; i < n; i++) music.update(0.1); };
+    music.setTrack("a" as never);
+    music.unlock();
+    run(music, 3);
+    music.setTrack("b" as never, { out: 1, gap: 0.5, in: 2 });
+    expect(made).toHaveLength(1);
+    steps(5); // 0.5 s: halfway out
+    expect(made[0]!.volume).toBeCloseTo(0.25);
+    steps(6); // 1.1 s: faded out and stopped, resting; the new track has not started
+    expect(made[0]!.playing).toBe(false);
+    expect(made).toHaveLength(1);
+    expect(music.playbackTime("b" as never)).toBeNull();
+    steps(5); // 1.6 s: started after the 0.5 s rest
+    expect(made).toHaveLength(2);
+    expect(made[1]!.volume).toBeLessThan(0.1);
+    steps(10); // a second into its 2 s fade-in
+    expect(made[1]!.volume).toBeGreaterThan(0.2);
+    expect(made[1]!.volume).toBeLessThan(0.32);
+    steps(12);
+    expect(made[1]!.volume).toBeCloseTo(0.5);
+    expect(music.status().voices.map(({ id }) => id)).toEqual(["b"]);
+  });
+
+  it("starts a staged transition after only the rest when nothing is playing", () => {
+    const { music, made } = setup();
+    music.unlock();
+    music.setTrack("a" as never, { out: 4, gap: 0.5, in: 2 });
+    expect(made).toHaveLength(0);
+    run(music, 0.6);
+    expect(made).toHaveLength(1);
+  });
+
   it("cuts the old track before releasing the duck into the next one", () => {
     const { music, made } = setup();
     music.setTrack("a" as never);
@@ -194,14 +228,17 @@ describe("music", () => {
     expect(made[0]!.volume).toBeCloseTo(0.4);
   });
 
-  it("defaults to half level", () => {
+  it("applies the output trim without changing the music slider value", () => {
     const made: FakePlayer[] = [];
     const music = createMusic({ tracks, fadeSeconds: 1, createPlayer: (u) => (made[made.length] = new FakePlayer(u)) });
-    music.setVolume(1);
+    music.setVolume(0.5);
     music.setTrack("a" as never);
     music.unlock();
     run(music, 2);
-    expect(made[0]!.volume).toBeCloseTo(0.5);
+    expect(music.status().volume).toBe(0.5);
+    expect(made[0]!.volume).toBeCloseTo(0.125);
+    music.setVolume(1);
+    expect(made[0]!.volume).toBeCloseTo(0.25);
   });
 
   it("eases the music down and back up when ducked", () => {

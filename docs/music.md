@@ -4,12 +4,12 @@
 - One track plays at a time. Changing the wanted track crossfades (3 s) from the old one to the new one.
 - Background tracks use the browser’s built-in loop and retain the fades in their recordings.
 - Browsers block audio before a user gesture, so nothing plays until the first key press or click. If the browser still refuses, the next gesture retries.
-- Music plays at half the slider level (`DEFAULT_GAIN` 0.5 in `music.ts`) because the tracks are mastered loud. `setDuck(level)` eases the music down and back, used under stingers.
+- Both channels use a 0.5 output multiplier at every slider position. Music also keeps its 0.5 mastering multiplier, for a combined gain of 0.25 before any track gain, fades, or ducking. `setDuck(level)` eases the music down and back, used under stingers.
 - Music volume, sound-effects volume and mute are player settings (`wayshrine:settings` in localStorage), set in the settings dialog (gear button or `Esc`). `N` mutes all sound. Music uses the music slider; all cues use the sound-effects slider.
 - `?debug` exposes `window.wayshrine.music.status()`.
 
 ## Cues
-`src/audio/cues.ts` is the registry and `src/audio/cue-player.ts` plays them (players are created up front, reused, and follow the same volume and mute). The awakening swells fade the music out completely (0.8 s), then it comes back over 8 s once the swell ends. Gear first uses have no cue; the background themes crossfade into each other instead.
+`src/audio/cues.ts` is the registry and `src/audio/cue-player.ts` plays them (players are created up front, reused, and follow the same volume and mute). The awakening swells fade the music out completely (0.8 s), then it comes back over 8 s once the swell ends. Gear first uses have no cue; the background theme changes instead: the old theme fades out over 4 s, the music rests 1.5 s, then the new theme starts from its beginning and fades in over 7 s.
 
 | Cue id | File | Notes |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Under way the ship uses the same rowing loop as the skiff (`MOVEMENT_CUES.sea`);
 
 ## Pilgrim’s Wake
 
-Restoring the 58th landmark unlocks Pilgrim’s Wake. The first time the traveller uses it in a dormant ordinary shrine region, they pause while the camera pulls back and the wave spreads from them. The background crossfades to **Road Through Sunlit Fields**, which stays selected in Auto after reload. Every wake starts with a soft chime and golden sparks. On later restorations the traveller keeps moving, and the camera and soundtrack follow normal exploration.
+Restoring the 58th landmark unlocks Pilgrim’s Wake. The first time the traveller uses it in a dormant ordinary shrine region, they pause while the camera pulls back and the wave spreads from them at the ordinary shrine wave’s speed. The camera returns after six seconds while the wave keeps spreading. The background crossfades to **Road Through Sunlit Fields**, which stays selected in Auto after reload. Every wake starts with golden sparks and the same activation burst as a shrine, with the padded lead-in skipped. On later restorations the traveller keeps moving, and the camera and soundtrack follow normal exploration.
 
 In **Gear acquisition**, **Preview Pilgrim’s Wake unlock** shows the unlock message. **Preview Pilgrim’s Wake first use** plays the wave and music handoff without marking the ability used.
 
@@ -110,7 +110,7 @@ Files live in `public/audio/music/` and are served as `/audio/music/<name>.mp3`.
 | `starbound-farewell` | `starbound-farewell.mp3` | Supplied by the project owner. 30 s, stereo MP3. Plays once on the final star map. |
 | `mountain-line-morning` | `mountain-line-morning.mp3` | Supplied by the project owner. About 33 s, stereo MP3, including a reprise of the opening phrase. Plays once when the Mount Fuji train window opens. The train sounds continue after the piece ends, and exploration music returns after arrival or a skip. |
 
-The Fuji train uses `public/audio/cues/rail-roll.wav`, a 4.55 s stereo loop made from the project owner's `calm_train_ride_#3-1795704352997.mp3`. The asset crossfades the recording's tail into its head and adds 10.5 dB of gain before the game's sound-effects mix.
+The Fuji train uses `public/audio/cues/rail-roll.wav`, a 48 s rolling sound made from the project owner’s 10 s `calm_train_ride_#4-1796364637205.mp3`. Excerpts from the steady part of the recording overlap at varied intervals, with gentle level smoothing across the joins. The clip covers the 42 s run without a repeat at normal speed and can still loop if playback outlasts the recording.
 
 Record the origin and licence of each track here when it is added.
 

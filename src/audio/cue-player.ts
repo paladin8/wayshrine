@@ -1,3 +1,4 @@
+import { OUTPUT_GAIN } from "./mix";
 import type { AudioPlayer, PlayerFactory } from "./music";
 import { CUES, type CueId, type CueInfo } from "./cues";
 
@@ -24,6 +25,7 @@ export interface CuePlayer {
 interface Voice {
   readonly player: AudioPlayer;
   readonly gain: number;
+  readonly startAt: number;
   level: number;
   fade: { from: number; to: number; left: number; total: number } | null;
   active: boolean;
@@ -46,13 +48,13 @@ export function createCuePlayer(options: CuePlayerOptions = {}): CuePlayer {
   for (const [id, info] of Object.entries(cues)) {
     const player = createPlayer(info.url);
     player.loop = info.loop ?? false;
-    voices.set(id, { player, gain: info.gain ?? 1, level: 1, fade: null, active: false });
+    voices.set(id, { player, gain: info.gain ?? 1, startAt: info.startAt ?? 0, level: 1, fade: null, active: false });
   }
   let volume = 0.5;
   let muted = false;
 
   const apply = (v: Voice): void => {
-    v.player.volume = muted ? 0 : volume * v.gain * v.level;
+    v.player.volume = muted ? 0 : volume * OUTPUT_GAIN * v.gain * v.level;
   };
   const halt = (v: Voice): void => {
     v.player.pause();
@@ -74,7 +76,7 @@ export function createCuePlayer(options: CuePlayerOptions = {}): CuePlayer {
       v.fade = fadeInSeconds > 0 ? { from: v.level, to: 1, left: fadeInSeconds, total: fadeInSeconds } : null;
       if (resume) return;
       v.active = true;
-      v.player.currentTime = 0;
+      v.player.currentTime = v.startAt;
       const onended = () => halt(v);
       v.player.onended = onended;
       apply(v);

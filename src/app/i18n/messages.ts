@@ -15,7 +15,7 @@ export interface Messages {
   readonly capability: Readonly<Record<Capability, string>>;
   /** Pilgrim’s Wake restores dormant ordinary shrine regions as the traveller enters them. */
   readonly pilgrimsWake: string;
-  readonly gearRequirement: (stars: number, status: "locked" | "unlocked") => string;
+  readonly gearRequirement: (count: number, status: "locked" | "unlocked") => string;
   /** Terrain as it is named when it blocks the way ("to cross ..."). */
   readonly terrain: Readonly<Record<Biome, string>>;
   /** Hint shown when the player walks into terrain they cannot yet cross. */
@@ -37,7 +37,7 @@ export interface Messages {
     readonly next: string;
     readonly close: string;
   };
-  /** The backpack that shows the gear collected so far, and the star count of the next piece, unnamed. */
+  /** The backpack that shows the gear collected so far, and the restored landmark threshold for the next piece, unnamed. */
   readonly backpack: {
     readonly title: string;
     /** The name shown for the next piece of gear, which stays a mystery. */

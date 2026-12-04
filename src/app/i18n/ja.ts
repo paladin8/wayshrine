@@ -11,7 +11,7 @@ export const ja: Messages = {
     ship: "船",
   },
   pilgrimsWake: "巡礼の息吹",
-  gearRequirement: (stars, status) => status === "locked" ? `星${stars}個で入手` : `星${stars}個で入手済み`,
+  gearRequirement: (count, status) => status === "locked" ? `名所を${count}か所よみがえらせると入手` : `名所を${count}か所よみがえらせて入手済み`,
   terrain: {
     meadow: "草原",
     water: "水域",
@@ -125,7 +125,7 @@ export const ja: Messages = {
     lantern: { title: "提灯を手に入れた", hint: "暗い森に足を踏み入れると、提灯に火を灯せます。" },
     ashSandals: { title: "灰よけの草履を手に入れた", hint: "火山地帯に入ると、草履を履きます。" },
     ship: { title: "船を手に入れた", hint: "外海に出ると、船に乗れます。" },
-    pilgrimsWake: { title: "巡礼の息吹が目覚めた", hint: "眠った祠のある土地は、足を踏み入れるだけでよみがえります。名所は近くでEを押すとよみがえります。" },
+    pilgrimsWake: { title: "巡礼の息吹が目覚めた", hint: "眠った祠のある土地は、足を踏み入れるだけでよみがえります。" },
   },
   saveNotice: { load: "この旅を開けませんでした。セーブは「旅をえらぶ」に残っています。", write: "進行を保存できませんでした。この画面を閉じずに、もう一度お試しください。", conflict: "別のウィンドウでこの旅が変更されました。タイトル画面から開き直してください。", cloud: "Steamのセーブを利用できません。今回はこの端末に保存した旅を使用します。" },
   crash: {
@@ -188,7 +188,7 @@ export const ja: Messages = {
     male: "男性",
     instructions: "遊び方",
     instructionsText: [
-      "祠や名所まで歩いて行き、よみがえらせて大地を目覚めさせましょう。名所をよみがえらせると星がたまり、星が増えると新しい地形を越えられる道具が手に入ります。碑文を読んで拓本を集めると、地図に名所が現れることがあります。",
+      "祠や名所まで歩いて行き、よみがえらせて大地を目覚めさせましょう。名所をよみがえらせていくと、新しい地形を越えられる道具が手に入ります。碑文を読んで拓本を集めると、地図に名所が現れることがあります。",
     ],
     tabSettings: "設定",
     tabControls: "操作",

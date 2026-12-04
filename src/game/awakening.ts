@@ -1,3 +1,5 @@
+import { FRONT_WIDTH, WAVE_EXTENT, type RestorationWake } from "./vitality-field";
+
 /**
  * The restoration moment: the camera pulls back, energy sweeps out from the
  * shrine across the whole region, the view holds on the result, and the
@@ -91,6 +93,13 @@ const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const ease = (t: number): number => t * t * (3 - 2 * t);
 /** Eases in gently but keeps moving at the end, so the front does not crawl through the last stretch. */
 const sweep = (u: number): number => 0.5 * u + 0.5 * ease(u);
+
+/** Keep the shrine wave’s speed curve as an off-centre wake covers a different distance. */
+export function advanceRestorationWake(wake: RestorationWake, dt: number): void {
+  const duration = AWAKENING.wave * (wake.extent + FRONT_WIDTH) / (WAVE_EXTENT + FRONT_WIDTH);
+  wake.elapsed += dt;
+  wake.progress = sweep(clamp01(wake.elapsed / duration));
+}
 
 interface AwakeningCamera {
   readonly initialZoom?: number;

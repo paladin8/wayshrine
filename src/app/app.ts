@@ -1,4 +1,5 @@
 import {
+  advanceRestorationWake,
   awakeningFrame,
   BOAT_PUSH_OFF_SECONDS,
   boatLaunchFrame,
@@ -63,7 +64,7 @@ import {
   type RestorationWake,
   type SaveData,
 } from "../game";
-import { COMPLETION_TRACK, createCuePlayer, createMusic, FINAL_MUSIC, FUJI_RIDE_TRACK, MUSIC_SETS, musicSetFor, nextTheme, unlockedThemes, type CueId, type Music, type MusicSet, type TrackId } from "../audio";
+import { COMPLETION_TRACK, createCuePlayer, createMusic, FINAL_MUSIC, FUJI_RIDE_TRACK, MUSIC_SETS, musicSetFor, nextTheme, unlockedThemes, type CueId, type Music, type MusicSet, type TrackId, type Transition } from "../audio";
 import { createChunkSource, createStage, perfBegin, perfMark, perfEnd } from "../render";
 import { monumentSpecs } from "../content";
 import { CAPABILITY_THRESHOLDS, PILGRIMS_WAKE_STARS, capabilitiesForCount, createObstacles, createTerrain, createWorld, fujiRailway, ginzanStream, ginzanWarmth, planMonuments, railPoint, standPoint, type Biome, type Capability, type Obstacles, type Point, type Region, type World } from "../world";
@@ -114,15 +115,14 @@ const GEAR_THEMES = {
   ship: MUSIC_SETS[7],
   pilgrimsWake: FINAL_MUSIC,
 } satisfies Record<GearReveal, MusicSet>;
-const PILGRIMS_WAKE_SECONDS = 6;
+const PILGRIMS_WAKE_CAMERA_SECONDS = 6;
 const PILGRIMS_WAKE_MUSIC_AT = 0.55;
 const PILGRIMS_WAKE_ZOOM = 0.7;
 
-function pilgrimsWakeZoom(progress: number, initialZoom: number): number {
-  const elapsed = progress * PILGRIMS_WAKE_SECONDS;
+function pilgrimsWakeZoom(elapsed: number, initialZoom: number): number {
   const peak = Math.max(initialZoom, PILGRIMS_WAKE_ZOOM);
   const pullback = Math.min(1, elapsed / 1.25);
-  const returnToPlayer = Math.max(0, (elapsed - 4.3) / (PILGRIMS_WAKE_SECONDS - 4.3));
+  const returnToPlayer = Math.max(0, (elapsed - 4.3) / (PILGRIMS_WAKE_CAMERA_SECONDS - 4.3));
   const zoom = initialZoom + (peak - initialZoom) * pullback * pullback * (3 - 2 * pullback);
   return zoom * (1 - returnToPlayer * returnToPlayer * (3 - 2 * returnToPlayer));
 }
@@ -159,8 +159,12 @@ const CLIMB_MOMENT_SECONDS = 5.2;
 const ASH_MOMENT_SECONDS = 4.4;
 const LANTERN_MOMENT_SECONDS = 4.6;
 const LANTERN_IGNITION_AT = 0.32;
-/** Length of the slow crossfade between background themes when gear is first used. */
-const GEAR_FADE_SECONDS = 5;
+/**
+ * The change of background theme when gear is first used: the old theme fades out slowly, the music rests a
+ * moment, then the new theme starts from its beginning and fades in slowly.
+ */
+const GEAR_TRANSITION: Transition = { out: 4, gap: 1.5, in: 7 };
+const GEAR_TRANSITION_SECONDS = GEAR_TRANSITION.out + GEAR_TRANSITION.gap + GEAR_TRANSITION.in;
 const KEY_UP = ["KeyW", "ArrowUp"];
 const KEY_DOWN = ["KeyS", "ArrowDown"];
 const KEY_LEFT = ["KeyA", "ArrowLeft"];
@@ -1315,8 +1319,8 @@ function startGame(
       if (gearReveal.left <= 0) gearReveal = null;
     }
 
-    for (const wake of wakes.values()) wake.progress = Math.min(1, wake.progress + dt / PILGRIMS_WAKE_SECONDS);
-    if (pilgrimsWakeMoment && pilgrimsWakeMoment.wake.progress === 1) pilgrimsWakeMoment = null;
+    for (const wake of wakes.values()) advanceRestorationWake(wake, dt);
+    if (pilgrimsWakeMoment && pilgrimsWakeMoment.wake.elapsed >= PILGRIMS_WAKE_CAMERA_SECONDS) pilgrimsWakeMoment = null;
 
     let scene: { regionId: string; progress: number; zoom: number } | undefined;
     if (awakening) {
@@ -1437,7 +1441,7 @@ function startGame(
     if (gearMusic) {
       gearMusic.t += dt;
       // Let the new theme finish fading in before returning to the saved selection.
-      if (!gearAnimating() && gearMusic.t >= gearMusic.switchAt + GEAR_FADE_SECONDS) gearMusic = null;
+      if (!gearAnimating() && gearMusic.t >= gearMusic.switchAt + GEAR_TRANSITION_SECONDS) gearMusic = null;
     }
     const background = selectedMusicSet();
     if (completion.isOpen()) {
@@ -1447,7 +1451,7 @@ function startGame(
       music.setTrack(FUJI_RIDE_TRACK, 0.8);
     } else {
       const switching = gearMusic && gearMusic.t >= gearMusic.switchAt;
-      music.setTrack(awakening?.backgroundTrack ?? background.background, switching ? GEAR_FADE_SECONDS : undefined);
+      music.setTrack(awakening?.backgroundTrack ?? background.background, switching ? GEAR_TRANSITION : undefined);
     }
     const swellDuck = ALL_AWAKENING_CUES.some((id) => audible.includes(id)) ? SWELL_DUCK : 1;
     music.setDuck(swellDuck);
@@ -1469,7 +1473,7 @@ function startGame(
       flame: Math.min(1, Math.max(0, (lightingProgress - LANTERN_IGNITION_AT) / 0.12)),
     };
     const cameraZoom = pilgrimsWakeMoment
-      ? pilgrimsWakeZoom(pilgrimsWakeMoment.wake.progress, pilgrimsWakeMoment.initialZoom)
+      ? pilgrimsWakeZoom(pilgrimsWakeMoment.wake.elapsed, pilgrimsWakeMoment.initialZoom)
       : overviewZoomAt(overviewTime);
     railView?.(railFrame, railPreparing, t.railway);
     stage.render(dt, {

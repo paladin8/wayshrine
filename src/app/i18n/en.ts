@@ -11,10 +11,10 @@ export const en: Messages = {
     ship: "Ship",
   },
   pilgrimsWake: "Pilgrim’s Wake",
-  gearRequirement(stars, status) {
+  gearRequirement(count, status) {
     switch (status) {
-      case "locked": return `Requires ${stars} stars`;
-      case "unlocked": return `Unlocked at ${stars} stars`;
+      case "locked": return `Requires restoring ${count} landmarks`;
+      case "unlocked": return `Unlocked after restoring ${count} landmarks`;
     }
   },
   terrain: {
@@ -130,7 +130,7 @@ export const en: Messages = {
     lantern: { title: "Lantern unlocked", hint: "Step into the dark forest to light it." },
     ashSandals: { title: "Ash sandals unlocked", hint: "Walk onto volcanic ground to put them on." },
     ship: { title: "Ship unlocked", hint: "Walk out to the open sea to board it." },
-    pilgrimsWake: { title: "Pilgrim’s Wake awakened", hint: "Ordinary shrine regions awaken as you enter. Use E at landmarks to restore them." },
+    pilgrimsWake: { title: "Pilgrim’s Wake awakened", hint: "Ordinary shrine regions awaken as you enter." },
   },
   saveNotice: { load: "This journey could not be opened. Its save is still available in Load Game.", write: "Progress could not be saved. Keep this window open and try again.", conflict: "This journey changed in another window. Reopen it from the title screen to continue.", cloud: "Steam saves are unavailable. This session uses journeys stored on this device." },
   crash: {
@@ -193,7 +193,7 @@ export const en: Messages = {
     male: "Male",
     instructions: "How to play",
     instructionsText: [
-      "Walk to shrines and landmarks and restore them to wake the land. Restored landmarks earn stars, and enough stars unlock gear that lets you cross new terrain. Read inscriptions to take rubbings, which can reveal landmarks on the map.",
+      "Walk to shrines and landmarks and restore them to wake the land. Restore landmarks to unlock gear that lets you cross new terrain. Read inscriptions to take rubbings, which can reveal landmarks on the map.",
     ],
     tabSettings: "Settings",
     tabControls: "Controls",

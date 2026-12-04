@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCuePlayer } from "./cue-player";
+import { CUES } from "./cues";
 import type { AudioPlayer } from "./music";
 
 class FakePlayer implements AudioPlayer {
@@ -34,14 +35,30 @@ function setup(loop = false, gain = 1) {
 }
 
 describe("cue player", () => {
-  it("creates players up front and plays from the start at the master volume", () => {
+  it("creates players up front and plays from the start with the output trim applied", () => {
     const { cues, p } = setup();
     p.currentTime = 5;
     cues.play("x" as never);
     expect(p.playing).toBe(true);
     expect(p.currentTime).toBe(0);
-    expect(p.volume).toBeCloseTo(0.8);
+    expect(p.volume).toBeCloseTo(0.4);
     expect(cues.playing()).toEqual(["x"]);
+  });
+
+  it("plays the same burst for a wake without the shrine's lead-in", () => {
+    const shrine = new FakePlayer();
+    const wake = new FakePlayer();
+    const voices = [shrine, wake];
+    const cues = createCuePlayer({
+      cues: { "awakening-burst": CUES["awakening-burst"], "pilgrims-wake": CUES["pilgrims-wake"] },
+      createPlayer: () => voices.shift()!,
+    });
+    cues.play("awakening-burst");
+    cues.play("pilgrims-wake");
+    expect(CUES["pilgrims-wake"].url).toBe(CUES["awakening-burst"].url);
+    expect(shrine.currentTime).toBe(0);
+    expect(wake.currentTime).toBe(1.42);
+    expect(wake.volume).toBe(shrine.volume);
   });
 
   it("enables native looping only for cues marked as loops", () => {
@@ -60,17 +77,17 @@ describe("cue player", () => {
     cues.play(cue, 1);
     expect(p.volume).toBe(0);
     cues.update(0.5);
-    expect(p.volume).toBeCloseTo(0.128);
-    cues.stop(cue, 1);
-    expect(p.volume).toBeCloseTo(0.128);
-    cues.update(0.5);
     expect(p.volume).toBeCloseTo(0.064);
+    cues.stop(cue, 1);
+    expect(p.volume).toBeCloseTo(0.064);
+    cues.update(0.5);
+    expect(p.volume).toBeCloseTo(0.032);
     p.currentTime = 0.6;
     cues.play(cue, 1);
-    expect(p.volume).toBeCloseTo(0.064);
+    expect(p.volume).toBeCloseTo(0.032);
     expect(p.currentTime).toBe(0.6);
     cues.update(1);
-    expect(p.volume).toBeCloseTo(0.256);
+    expect(p.volume).toBeCloseTo(0.128);
   });
 
   it("reports the playhead while a cue is active", () => {
@@ -89,7 +106,7 @@ describe("cue player", () => {
     cues.play("x" as never);
     expect(p.volume).toBe(0);
     cues.setMuted(false);
-    expect(p.volume).toBeCloseTo(0.8);
+    expect(p.volume).toBeCloseTo(0.4);
   });
 
   it("fades out and stops", () => {
@@ -97,7 +114,7 @@ describe("cue player", () => {
     cues.play("x" as never);
     cues.stop("x" as never, 1);
     cues.update(0.5);
-    expect(p.volume).toBeCloseTo(0.4);
+    expect(p.volume).toBeCloseTo(0.2);
     expect(p.playing).toBe(true);
     cues.update(0.6);
     expect(p.playing).toBe(false);

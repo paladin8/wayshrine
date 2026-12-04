@@ -5,6 +5,7 @@ import {
   AWAKENING_TOTAL,
   SWELL_CRESTS,
   SWELL_LAG,
+  advanceRestorationWake,
   awakeningFrame,
   awakeningTotal,
   captionTarget,
@@ -13,7 +14,7 @@ import {
   timingOf,
   type AwakeningKind,
 } from "./awakening";
-import { WAVE_EXTENT, lifeAt } from "./vitality-field";
+import { FRONT_WIDTH, WAVE_EXTENT, frontRadius, lifeAt } from "./vitality-field";
 
 /** First time at which a point `distance` from the shrine is at least `threshold` alive. */
 function litAt(distance: number, kind: AwakeningKind = "shrine", threshold = 0.95): number {
@@ -26,6 +27,27 @@ function litAt(distance: number, kind: AwakeningKind = "shrine", threshold = 0.9
 const KINDS: readonly AwakeningKind[] = ["shrine", "landmark"];
 
 describe("awakening timeline", () => {
+  it("keeps the wake front at shrine speed over different travel distances", () => {
+    for (const extent of [WAVE_EXTENT, 85]) {
+      const radiusScale = (extent + FRONT_WIDTH) / (WAVE_EXTENT + FRONT_WIDTH);
+      const wake = { origin: { x: 0, z: 0 }, extent, elapsed: 0, progress: 0 };
+      const shrineStep = AWAKENING.wave / 4;
+      const wakeStep = shrineStep * radiusScale;
+      let shrineRadius = -FRONT_WIDTH / 2;
+      let wakeRadius = shrineRadius;
+      for (let quarter = 1; quarter < 4; quarter++) {
+        advanceRestorationWake(wake, wakeStep);
+        const nextShrineRadius = frontRadius(awakeningFrame(AWAKENING.zoomOut + quarter * shrineStep).progress)!;
+        const nextWakeRadius = frontRadius(wake.progress, extent)!;
+        expect((nextWakeRadius - wakeRadius) / wakeStep).toBeCloseTo((nextShrineRadius - shrineRadius) / shrineStep);
+        shrineRadius = nextShrineRadius;
+        wakeRadius = nextWakeRadius;
+      }
+      advanceRestorationWake(wake, wakeStep);
+      expect(wake.progress).toBeCloseTo(1);
+    }
+  });
+
   it("starts with the camera still and nothing energised", () => {
     expect(awakeningFrame(0)).toEqual({ progress: 0, zoom: 0, done: false });
   });

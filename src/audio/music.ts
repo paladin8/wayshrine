@@ -1,3 +1,4 @@
+import { OUTPUT_GAIN } from "./mix";
 import { TRACKS, type TrackId, type TrackInfo } from "./tracks";
 
 /** The slice of HTMLAudioElement the manager uses, so tests can substitute a fake. */
@@ -27,6 +28,16 @@ export interface MusicOptions {
   readonly duckReleaseSeconds?: number;
 }
 
+/**
+ * A track change in stages rather than a crossfade: the outgoing track fades out over `out` seconds, the music
+ * rests for `gap` seconds, then the new track starts from its beginning and fades in over `in` seconds.
+ */
+export interface Transition {
+  readonly out: number;
+  readonly gap: number;
+  readonly in: number;
+}
+
 export interface MusicStatus {
   readonly track: TrackId | null;
   /** True once a user gesture has allowed playback. */
@@ -42,8 +53,11 @@ export interface MusicStatus {
 export interface Music {
   /** Call from a user gesture (key, click): browsers block audio before one. */
   unlock(): void;
-  /** Switches tracks, with an optional cut for outgoing voices that are already ducked. */
-  setTrack(id: TrackId, fadeSeconds?: number, outgoing?: "crossfade" | "cut"): void;
+  /**
+   * Switches tracks: a crossfade over `fade` seconds, or a staged `Transition`; with an optional cut for
+   * outgoing voices that are already ducked.
+   */
+  setTrack(id: TrackId, fade?: number | Transition, outgoing?: "crossfade" | "cut"): void;
   /** Master volume in [0, 1]. */
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
@@ -66,8 +80,8 @@ interface Voice {
   target: 0 | 1;
 }
 
-/** Music plays at half the nominal level: the tracks are mastered loud. */
-export const DEFAULT_GAIN = 0.5;
+/** The tracks are mastered loud, so the default mix adds another 0.5 multiplier. */
+export const DEFAULT_GAIN = 0.5 * OUTPUT_GAIN;
 
 const defaultFactory: PlayerFactory = (url) => {
   const audio = new Audio(url);
@@ -86,7 +100,10 @@ export function createMusic(options: MusicOptions = {}): Music {
   const tracks = options.tracks ?? TRACKS;
   const createPlayer = options.createPlayer ?? defaultFactory;
   const defaultFade = options.fadeSeconds ?? 3;
-  let fadeSeconds = defaultFade;
+  let inSeconds = defaultFade;
+  let outSeconds = defaultFade * FADE_OUT_SHARE;
+  /** Seconds until the selected track starts, during a staged transition's fade-out and rest. */
+  let startIn: number | null = null;
   const gain = options.gain ?? DEFAULT_GAIN;
   const duckSeconds = options.duckSeconds ?? 0.8;
   const duckReleaseSeconds = options.duckReleaseSeconds ?? duckSeconds;
@@ -124,10 +141,12 @@ export function createMusic(options: MusicOptions = {}): Music {
     });
   };
 
-  const begin = (): void => {
+  /** Fades out whatever is playing and starts the selected track, now or after `delay` seconds. */
+  const begin = (delay = 0): void => {
     if (!unlocked || desired === null) return;
     for (const v of voices) v.target = 0;
-    start(desired);
+    startIn = delay > 0 ? delay : null;
+    if (startIn === null) start(desired);
   };
 
   return {
@@ -136,15 +155,19 @@ export function createMusic(options: MusicOptions = {}): Music {
       unlocked = true;
       if (!voices.some((v) => v.id === desired && v.target === 1)) begin();
     },
-    setTrack(id, seconds, outgoing = "crossfade") {
+    setTrack(id, fade, outgoing = "crossfade") {
       if (id === desired) return;
       if (outgoing === "cut") {
         for (const voice of voices) voice.player.pause();
         voices = [];
       }
-      fadeSeconds = Math.max(0.1, seconds ?? defaultFade);
+      const staged = typeof fade === "object" ? fade : null;
+      inSeconds = Math.max(0.1, staged ? staged.in : typeof fade === "number" ? fade : defaultFade);
+      outSeconds = Math.max(0.1, staged ? staged.out : inSeconds * FADE_OUT_SHARE);
       desired = id;
-      begin();
+      // A staged change waits for the loudest outgoing voice to fade out, then rests, before starting.
+      const loudest = Math.max(0, ...voices.map((v) => v.level));
+      begin(staged ? loudest * outSeconds + staged.gap : 0);
     },
     setVolume(v) {
       volume = Math.min(1, Math.max(0, v));
@@ -162,9 +185,16 @@ export function createMusic(options: MusicOptions = {}): Music {
       const delta = duckTarget - duck;
       const maxMove = dt / (delta > 0 ? duckReleaseSeconds : duckSeconds);
       duck = Math.abs(delta) <= maxMove ? duckTarget : duck + Math.sign(delta) * maxMove;
-      const step = dt / fadeSeconds;
-      // The outgoing track leaves faster than the new one arrives, so the two overlap less.
-      const outStep = dt / (fadeSeconds * FADE_OUT_SHARE);
+      if (startIn !== null) {
+        startIn -= dt;
+        if (startIn <= 0) {
+          startIn = null;
+          if (unlocked && desired !== null) start(desired);
+        }
+      }
+      const step = dt / inSeconds;
+      // In a crossfade the outgoing track leaves faster than the new one arrives, so the two overlap less.
+      const outStep = dt / outSeconds;
       for (const v of voices) {
         v.level = v.target === 1 ? Math.min(1, v.level + step) : Math.max(0, v.level - outStep);
         apply(v);
