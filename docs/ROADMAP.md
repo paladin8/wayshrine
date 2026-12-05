@@ -31,6 +31,8 @@
 - **Desktop and Steam:** Electron builds for Windows and macOS, fullscreen and Quit, Steam Cloud saves and achievements. See [steam.md](steam.md).
 - **Vertical slice:** streamed tile terrain per biome, WASD player gated by capabilities, shrines that go from dead to alive (animated vitality), HUD, localStorage saves, `?debug` hooks.
 
+- **Photo mode (v1, trying it out):** P opens a free perspective camera around the traveller with the interface hidden: drag to orbit and tilt (down to eye level), scroll to zoom, right-drag or WASD to move the pivot (Shift is faster), Q/E change the lens (10 to 75 degrees; it opens from the isometric view, then glides to a low, wide starting view; R returns to that), H hides the traveller, Enter saves a PNG at up to twice the display resolution. Haze hides where the streamed ground ends. Past the haze, a decorative backdrop (`render/backdrop.ts`) draws a blue sky, a low sun and drifting faceted clouds; the real light is unchanged, so shadows do not follow the backdrop sun. The backs of landmarks have not been audited. See `src/app/photo-mode.ts` and `PhotoCamera` in `render/stage.ts`.
+
 ## Next
 0. Landmarks: screen-edge glow for revealed landmarks, skyline peek for tall landmarks, real looks, props and player visuals for the later biomes and abilities (placeholders now), more landmark models.
 1. Refine biome edge shapes.

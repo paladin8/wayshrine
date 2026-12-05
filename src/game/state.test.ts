@@ -17,6 +17,7 @@ import {
   recordClimbUse,
   recordGetaUse,
   recordLanternUse,
+  recordPhoto,
   recordSnowshoeUse,
   resetGame,
   resetShrines,
@@ -118,6 +119,20 @@ describe("game state", () => {
     expect(deserialize(serialize(used), world).lanternUsed).toBe(true);
     expect(resetShrines(used).lanternUsed).toBe(false);
     expect(resetGame(used).lanternUsed).toBe(false);
+  });
+
+  it("counts photos, keeps the count through reload and shrine resets, and reads old saves as none", () => {
+    const original = newGame("paper-crane");
+    expect(original.photosTaken).toBe(0);
+    const taken = recordPhoto(recordPhoto(original));
+    expect(taken.photosTaken).toBe(2);
+    const { photosTaken: _absent, ...old } = serialize(taken);
+    expect(deserialize(old, world).photosTaken).toBe(0);
+    expect(deserialize(serialize(taken), world).photosTaken).toBe(2);
+    expect(deserialize({ ...serialize(taken), photosTaken: -3 }, world).photosTaken).toBe(0);
+    expect(deserialize({ ...serialize(taken), photosTaken: 1.5 }, world).photosTaken).toBe(0);
+    expect(resetShrines(taken).photosTaken).toBe(2);
+    expect(resetGame(taken).photosTaken).toBe(0);
   });
 
   it("records the first ash sandal step once, survives reload, and defaults old saves to unused", () => {

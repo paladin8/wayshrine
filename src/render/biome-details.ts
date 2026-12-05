@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createRng, type Rng } from "../core";
-import { CHUNK_SIZE, MONUMENT_CLEARING, plateauDistance, waveOriginOf, type Monument, type Terrain } from "../world";
+import { CHUNK_SIZE, FOLIAGE_DENSITY, MONUMENT_CLEARING, plateauDistance, waveOriginOf, type Monument, type Terrain } from "../world";
 import { biomeArt } from "./biome-art";
 import { meshFromData, VitalityBuilder, type MeshData, type Motion, type VitalityMesh } from "./vitality-mesh";
 
@@ -49,12 +49,14 @@ export function biomeDetailData(
   const art = biomeArt(terrain);
   const rng = createRng(terrain.world.seed).fork(`brushwork:${cx},${cz}`);
   const meadowRng = rng.fork("meadow-tufts");
+  const foliageRng = rng.fork("foliage-density");
   const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
 
   for (let iz = 1; iz < CHUNK_SIZE; iz += 3) {
     for (let ix = 1; ix < CHUNK_SIZE; ix += 3) {
       const x = x0 + ix + rng.range(-0.75, 0.75);
       const z = z0 + iz + rng.range(-0.75, 0.75);
+      const keepFoliage = foliageRng.chance(FOLIAGE_DENSITY);
       const tile = terrain.tileAtPoint(x, z);
       if (tile.ginzanSurface) continue;
       if (tile.tokyoSurface === "street" || tile.tokyoSurface === "sidewalk") continue;
@@ -68,15 +70,18 @@ export function biomeDetailData(
       const turn = rng.range(0, TAU);
       const paint = (positions: readonly V[], color: THREE.Color, motion?: Motion) =>
         builder.addTriangles(positions.flat(), color, regionId, motion);
+      const plant: typeof paint = (positions, color, motion) => {
+        if (keepFoliage) paint(positions, color, motion);
+      };
       const grow = (height: number): Motion => ({ sway: { baseY: y, height }, bloomBase: y });
-      const disc = (px: number, pz: number, rx: number, rz: number, color: THREE.Color, rise = 0.025): void => {
+      const disc = (px: number, pz: number, rx: number, rz: number, color: THREE.Color, rise = 0.025, draw = paint): void => {
         const vertices: V[] = [];
         for (let j = 0; j < 6; j++) {
           const a = j * TAU / 6 + turn;
           const b = (j + 1) * TAU / 6 + turn;
           vertices.push([px, y + rise, pz], [px + Math.cos(b) * rx, y + rise, pz + Math.sin(b) * rz], [px + Math.cos(a) * rx, y + rise, pz + Math.sin(a) * rz]);
         }
-        paint(vertices, color, { bloomBase: y });
+        draw(vertices, color, { bloomBase: y });
       };
       const strip = (length: number, width: number, angle: number, height: number, color: THREE.Color, water?: "water" | "sea"): void => {
         const dx = Math.cos(angle), dz = Math.sin(angle);
@@ -101,27 +106,27 @@ export function biomeDetailData(
         case "forest":
           if (field > 0.42 && rng.chance(density * 0.71)) {
             const leaves = profile.palette === 2 ? COLORS.fernCool : COLORS.fern;
-            blades(rng, x, y, z, turn, 6, rng.range(0.38, 0.71), rng.range(0.73, 1.17), (v) => paint(v, leaves, grow(0.45)));
+            blades(rng, x, y, z, turn, 6, rng.range(0.38, 0.71), rng.range(0.73, 1.17), (v) => plant(v, leaves, grow(0.45)));
             if (rng.chance(0.42)) {
-              disc(x + 0.16, z - 0.22, 0.15, 0.13, COLORS.mushrooms, 0.13);
-              disc(x + 0.31, z - 0.36, 0.10, 0.09, COLORS.mushrooms, 0.09);
+              disc(x + 0.16, z - 0.22, 0.15, 0.13, COLORS.mushrooms, 0.13, plant);
+              disc(x + 0.31, z - 0.36, 0.10, 0.09, COLORS.mushrooms, 0.09, plant);
             }
           } else if (field < 0.37 && rng.chance(0.37)) {
             strip(rng.range(0.55, 1.4), 0.09, turn, 0.085, COLORS.bark);
-            disc(x - 0.32, z + 0.24, 0.33, 0.22, COLORS.moss);
+            disc(x - 0.32, z + 0.24, 0.33, 0.22, COLORS.moss, 0.025, plant);
           }
           break;
         case "marsh": {
           const wet = art.wetland(x, z, region);
           if (wet > 0.61) {
             if (rng.chance(density * 0.79)) {
-              disc(x, z, rng.range(0.27, 0.46), rng.range(0.26, 0.45), COLORS.lily);
-              if (profile.palette !== 1) disc(x + 0.37, z + 0.23, 0.20, 0.18, COLORS.duckweed);
-              if (rng.chance(0.39)) disc(x + 0.15, z - 0.08, 0.12, 0.115, COLORS.lilyFlower);
+              disc(x, z, rng.range(0.27, 0.46), rng.range(0.26, 0.45), COLORS.lily, 0.025, plant);
+              if (profile.palette !== 1) disc(x + 0.37, z + 0.23, 0.20, 0.18, COLORS.duckweed, 0.025, plant);
+              if (rng.chance(0.39)) disc(x + 0.15, z - 0.08, 0.12, 0.115, COLORS.lilyFlower, 0.025, plant);
             }
             if (rng.chance(0.45)) strip(rng.range(0.25, 1.0), 0.025, profile.angle, 0.029, COLORS.poolLight);
           } else if (wet > 0.36 && rng.chance(density * 1.12)) {
-            blades(rng, x, y, z, turn, 5, rng.range(0.52, 1.09), 0.59, (v) => paint(v, COLORS.reed, grow(0.85)));
+            blades(rng, x, y, z, turn, 5, rng.range(0.52, 1.09), 0.59, (v) => plant(v, COLORS.reed, grow(0.85)));
           }
           break;
         }
@@ -158,8 +163,8 @@ export function biomeDetailData(
           break;
         case "meadow":
           if (field > 0.51 && rng.chance(density * 0.49)) {
-            blades(rng, x, y, z, turn, 4, rng.range(0.21, 0.42), 0.42, (v) => paint(v, COLORS.grass, grow(0.4)));
-            if (field > 0.64 && rng.chance(0.49)) disc(x + 0.16, z + 0.1, 0.19, 0.12, COLORS.petals);
+            blades(rng, x, y, z, turn, 4, rng.range(0.21, 0.42), 0.42, (v) => plant(v, COLORS.grass, grow(0.4)));
+            if (field > 0.64 && rng.chance(0.49)) disc(x + 0.16, z + 0.1, 0.19, 0.12, COLORS.petals, 0.025, plant);
           } else if (field > 0.34 && !tile.tokyoSurface && meadowRng.chance(0.41) && art.pattern(x, z, 6) > 0.55) {
             const edge = plateauDistance(region, x, z);
             const treeline = [[-3, 0], [3, 0], [0, -3], [0, 3]].some(([dx, dz]) =>
@@ -167,7 +172,7 @@ export function biomeDetailData(
             // Keep the open meadow quiet. Short tufts cluster off the verge or around the edge of a clearing.
             if (!tile.fujiField && (treeline || (edge > 3 && edge < 8) || (tile.fujiVerge ?? 0) > 0.2)) {
               const height = meadowRng.range(0.18, 0.32);
-              blades(meadowRng, x, y, z, turn, 4, height, 0.38, (v) => paint(v, COLORS.grass, grow(height)));
+              blades(meadowRng, x, y, z, turn, 4, height, 0.38, (v) => plant(v, COLORS.grass, grow(height)));
             }
           }
           break;

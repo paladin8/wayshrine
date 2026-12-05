@@ -27,6 +27,7 @@ import { buildShrine, type ShrineMesh } from "./shrine-mesh";
 import { setLifeTime, type VitalityMesh } from "./vitality-mesh";
 import type { ChunkSource } from "./chunk-source";
 import { createZoomCut } from "./motion";
+import { createBackdrop } from "./backdrop";
 import {
   browserTraits, createFrameGovernor, QUALITY_TIERS, renderQuality, startingPixelRatio,
   type QualityChoice, type QualityState, type RenderQuality,
@@ -42,6 +43,8 @@ const LOAD_RADIUS = 2;
 const EXTRA_LOAD_RADIUS = 3;
 const CHUNKS_PER_FRAME = 2;
 const CHUNKS_PER_FRAME_WIDE = 8;
+/** The haze and horizon colour in photo mode. */
+const PHOTO_HAZE = 0xc3dcf0;
 /** With worker-built chunks: how many may be in flight at once (so the nearest are always asked for first), and how many are meshed per frame. */
 const CHUNKS_IN_FLIGHT = 6;
 const CHUNKS_MESHED_PER_FRAME = 3;
@@ -116,6 +119,8 @@ export interface StageView {
   readonly wakes?: ReadonlyMap<string, RestorationWake>;
   /** Optional camera pull-back centred on the player, from 0 to 1. */
   readonly overviewZoom?: number;
+  /** Photo mode: a free orbit camera around the traveller. Ignored during restorations, voyages and rides. */
+  readonly photo?: PhotoCamera;
   /**
    * Present while a shrine is being restored. The camera pulls back and centres
    * on the shrine, and the region's restoration is drawn at `progress` instead of
@@ -129,6 +134,34 @@ export interface StageView {
     readonly zoom: number;
   };
 }
+
+/** A free perspective camera orbiting a pivot beside the traveller (photo mode). */
+export interface PhotoCamera {
+  /** Rotation about the vertical axis from the isometric view, radians. */
+  readonly yaw: number;
+  /** Elevation above the ground plane, radians; the isometric view is about 35 degrees, and near zero is eye level. */
+  readonly pitch: number;
+  /** World units visible vertically at the pivot. The camera stands back as far as the lens needs. */
+  readonly size: number;
+  /** Vertical field of view in degrees. A narrow lens looks almost like the isometric view. */
+  readonly fov: number;
+  /** Pivot offset from the traveller on the ground plane. */
+  readonly panX: number;
+  readonly panZ: number;
+  readonly hideTraveller: boolean;
+}
+
+/** What a photo camera may do. The stage clamps to these, and the controller stays inside them. */
+export const PHOTO_LIMITS = {
+  pitchMin: 0.02,
+  pitchMax: 1.5,
+  sizeMin: 1.5,
+  sizeMax: 40,
+  fovMin: 10,
+  fovMax: 75,
+  /** The farthest ground, from the pivot, that a photo view streams and shades; beyond it fog takes over. */
+  maxExtent: 72,
+} as const;
 
 /**
  * The renderer, isometric camera and streaming scene. Everything three.js
@@ -148,6 +181,8 @@ export interface Stage {
   /** Debug: force a quality tier, or "auto" to detect it and adapt to the frame rate again. */
   setQuality(choice: QualityChoice): void;
   render(dtSeconds: number, view: StageView): void;
+  /** Photo mode: a PNG of the next frame at up to twice the display resolution, without any interface. Null if it fails. */
+  capture(): Promise<Blob | null>;
 }
 
 export function createStage(
@@ -193,6 +228,16 @@ export function createStage(
   scene.background = new THREE.Color(palette.background);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+  const photoCamera = new THREE.PerspectiveCamera(10, 1, 0.1, 400);
+  let activeCamera: THREE.Camera = camera;
+  // Fog is always on so photo mode never recompiles the materials; it stays out of reach except when a low camera sees the world's edge.
+  const fog = new THREE.Fog(palette.background, 1e6, 2e6);
+  scene.fog = fog;
+  // What a photo shows past the end of the streamed ground: sky, sun, distant mountains.
+  // The haze in photo mode is a pale sky blue, so the distance reads as air and not as a white wall.
+  const photoHaze = new THREE.Color(PHOTO_HAZE);
+  const backdrop = createBackdrop(world.seed, PHOTO_HAZE);
+  scene.add(backdrop.root);
   const fujiVista = railway ? createFujiVista() : null;
   const railwayMesh = railway && buildFujiTrain(railway, terrain);
   if (railwayMesh) {
@@ -208,6 +253,9 @@ export function createStage(
   let aspect = 16 / 9;
   let heightPixels = 720;
   let appliedZoom = -1;
+  let appliedSize = -1;
+  const photoOffset = new THREE.Vector3();
+  let captureRequest: ((blob: Blob | null | PromiseLike<Blob | null>) => void) | null = null;
 
   const fill = new THREE.HemisphereLight(0xffffff, 0xcfc4a8, 1.4);
   scene.add(fill);
@@ -424,8 +472,9 @@ export function createStage(
   const glimmer = createGlimmer(scene);
 
   function applyZoom(zoom: number, size: number): void {
-    if (zoom === appliedZoom) return;
+    if (zoom === appliedZoom && size === appliedSize) return;
     appliedZoom = zoom;
+    appliedSize = size;
     camera.left = (-size * aspect) / 2;
     camera.right = (size * aspect) / 2;
     camera.top = size / 2;
@@ -436,7 +485,34 @@ export function createStage(
     sun.shadow.camera.updateProjectionMatrix();
   }
 
+  /** Draws the current frame again at up to twice the display resolution and encodes it. Must run right after a render. */
+  function snapshot(): Promise<Blob | null> {
+    const canvas = renderer.domElement;
+    const before = renderer.getPixelRatio();
+    const size = renderer.getSize(new THREE.Vector2());
+    const longest = Math.max(size.x, size.y, 1);
+    const limit = Math.min(renderer.capabilities.maxTextureSize, 5120);
+    const ratio = Math.max(before, Math.min(before * 2, limit / longest));
+    if (ratio > before) {
+      renderer.setPixelRatio(ratio);
+      renderer.render(scene, activeCamera);
+    }
+    // The browser copies the bitmap when asked, so it is safe to restore the display size straight after.
+    const blob = new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (ratio > before) {
+      renderer.setPixelRatio(before);
+      renderer.render(scene, activeCamera);
+    }
+    return blob;
+  }
+
   return {
+    capture() {
+      return new Promise<Blob | null>((resolve) => {
+        captureRequest?.(null); // a newer request replaces one still waiting for a frame
+        captureRequest = resolve;
+      });
+    },
     groundDirection(right, up) {
       const v = new THREE.Vector3().addScaledVector(RIGHT, right).addScaledVector(FORWARD, up);
       return { x: v.x, z: v.z };
@@ -460,6 +536,7 @@ export function createStage(
       aspect = w / h;
       renderer.setSize(w, h);
       appliedZoom = -1;
+      appliedSize = -1;
       fujiVista?.resize(aspect);
     },
     tick(dt) {
@@ -487,6 +564,7 @@ export function createStage(
       state = view.state;
       wakes = view.wakes;
       const awakening = view.awakening ?? null;
+      const photo = view.photo && !awakening && !view.voyage && !view.train && !view.lighting ? view.photo : undefined;
       awakeningRegion = awakening?.regionId ?? null;
       awakeningProgress = awakening?.progress ?? 0;
       const lighting = view.lighting;
@@ -496,7 +574,7 @@ export function createStage(
       const still = reducedMotion?.matches === true;
       const tile = terrain.tileAtPoint(pos.x, pos.z);
       const region = world.regionById(awakening?.regionId ?? tile.regionId);
-      const shot = !riding && !view.voyage && !lighting && region.landmark ? LANDMARK_VIEWS[region.landmark.id] : undefined;
+      const shot = !riding && !view.voyage && !lighting && !photo && region.landmark ? LANDMARK_VIEWS[region.landmark.id] : undefined;
       const distance = shot ? Math.hypot(pos.x - region.shrine.x, pos.z - region.shrine.z) : 0;
       let framing = 0;
       if (shot) {
@@ -510,8 +588,27 @@ export function createStage(
       const requestedZoom = Math.max(awakening?.zoom ?? normalZoom, framing > 0 ? framing * shotZoom : -1);
       // With reduced motion the camera cuts between framings rather than zooming.
       const cutZoom = zoomCut(requestedZoom, dt);
-      const zoom = still && framing > 0 ? Math.max(cutZoom, framing * shotZoom) : still ? cutZoom : requestedZoom;
-      const viewSize = VIEW_SIZE + (WIDE_VIEW_SIZE - VIEW_SIZE) * zoom;
+      const baseZoom = still && framing > 0 ? Math.max(cutZoom, framing * shotZoom) : still ? cutZoom : requestedZoom;
+      // A photo view is sized to the ground it shows: how many chunks to stream and how wide the shadows must reach follow from that.
+      const photoPitch = photo ? THREE.MathUtils.clamp(photo.pitch, PHOTO_LIMITS.pitchMin, PHOTO_LIMITS.pitchMax) : 0;
+      const photoFov = photo ? THREE.MathUtils.clamp(photo.fov, PHOTO_LIMITS.fovMin, PHOTO_LIMITS.fovMax) : 0;
+      const photoSize = photo ? THREE.MathUtils.clamp(photo.size, PHOTO_LIMITS.sizeMin, PHOTO_LIMITS.sizeMax) : 0;
+      const photoDistance = photo ? photoSize / (2 * Math.tan(THREE.MathUtils.degToRad(photoFov) / 2)) : 0;
+      // How far from the pivot the ground in view reaches: where the top of the frame meets the ground, or the horizon.
+      let photoExtent = 0;
+      let photoHorizon = false;
+      if (photo) {
+        const topEdge = photoPitch - THREE.MathUtils.degToRad(photoFov) / 2;
+        const reach = topEdge > 0.03 ? photoDistance * Math.sin(photoPitch) / Math.tan(topEdge) - photoDistance * Math.cos(photoPitch) : Infinity;
+        photoExtent = Math.min(PHOTO_LIMITS.maxExtent, Math.max(photoSize * aspect * 0.75, photoSize, reach));
+        photoHorizon = reach > PHOTO_LIMITS.maxExtent * 0.8;
+      }
+      const zoom = photo
+        ? THREE.MathUtils.clamp(Math.max((photoExtent * 1.1 - SHADOW_NEAR) / (SHADOW_WIDE - SHADOW_NEAR), (Math.ceil(photoExtent / CHUNK_SIZE) - LOAD_RADIUS) / EXTRA_LOAD_RADIUS), 0, 1)
+        : baseZoom;
+      const viewSize = photo ? photoSize : VIEW_SIZE + (WIDE_VIEW_SIZE - VIEW_SIZE) * zoom;
+      // What the isometric view would need to cover the same ground; things that cull by screen size use this.
+      const cullSize = photo ? Math.max(viewSize, photoExtent / 1.24) : viewSize;
       if (riding) fujiVista?.load();
       if (view.train?.windowView && fujiVista) {
         wasAtWindow = true;
@@ -521,7 +618,7 @@ export function createStage(
       setLifeTime(clock);
 
       // Keep the walker in the composition on approach and centre the structure during the reveal.
-      const baseFocus = awakening ? region.shrine : pos;
+      const baseFocus = awakening ? region.shrine : photo ? { x: pos.x + photo.panX, z: pos.z + photo.panZ } : pos;
       const blend = framing * (awakening ? 1 : 0.65);
       const focus = shot && blend > 0 ? {
         x: THREE.MathUtils.lerp(baseFocus.x, region.shrine.x + shot.x, blend),
@@ -529,7 +626,7 @@ export function createStage(
       } : baseFocus;
       const ground = terrain.groundAt(baseFocus.x, baseFocus.z);
       const elevation = shot && framing > 0 ? THREE.MathUtils.lerp(ground, plateauBase(region) + shot.y, framing)
-        : ground + (still ? 0 : 0.65 * closeUp);
+        : ground + (still ? 0 : 0.65 * closeUp) + (photo ? 0.9 : 0); // a photo looks at the traveller's chest, not their feet
       const framed = framing > 0;
       const cutToFocus = still && ((awakening !== null) !== wasAwakening || framed !== wasFramed);
       wasAwakening = awakening !== null;
@@ -538,7 +635,7 @@ export function createStage(
         target.set(focus.x, elevation, focus.z);
         targetReady = true;
       } else {
-        const k = Math.min(1, dt * (awakening ? 3 : 6));
+        const k = Math.min(1, dt * (awakening ? 3 : photo ? 14 : 6));
         target.x += (focus.x - target.x) * k;
         target.y += (elevation - target.y) * k;
         target.z += (focus.z - target.z) * k;
@@ -567,7 +664,7 @@ export function createStage(
         }
       }
       perfMark("railway");
-      haiku.update(dt, centre, pos, viewSize, awakening);
+      haiku.update(dt, centre, pos, cullSize, awakening);
       perfMark("haiku");
       ambient.update(dt, {
         focus: centre,
@@ -577,12 +674,12 @@ export function createStage(
       });
 
       routeDetails(dt, centre, pos, viewSize * aspect, viewSize, sceneryPixelScale,
-        !still && !awakening && !riding && !view.voyage && !lighting && zoom < 0.22);
+        !still && !awakening && !riding && !view.voyage && !lighting && !photo && zoom < 0.22);
       perfMark("ambient");
       // During the wide shot, let the restoration wave light the stones in that region.
       const candidates = awakening
         ? monuments.inRegion(awakening.regionId)
-        : monuments.near(centre.x, centre.z, GLIMMER_RADIUS * (viewSize / VIEW_SIZE));
+        : monuments.near(centre.x, centre.z, GLIMMER_RADIUS * (cullSize / VIEW_SIZE));
       const unread = candidates
         .filter((m) => view.state.restored.has(m.regionId) && !view.state.collected.includes(m.id))
         .map((monument) => ({ monument, life: lifeAtPoint(monument.x, monument.z) }))
@@ -600,6 +697,7 @@ export function createStage(
       const bob = 0.045 + Math.sin(clock * 3) * 0.03;
       const groundY = view.boardingHeight ?? terrain.groundAt(pos.x, pos.z) + bob * (vessel === "ship" ? Math.min(1, aboard * 2) : seated);
       playerY += (groundY - playerY) * Math.min(1, dt * 14);
+      player.group.visible = !photo?.hideTraveller;
       player.group.position.set(pos.x, playerY, pos.z);
       player.group.rotation.y = view.facing;
       player.setPose(seated, vessel === "ship" ? aboard * SHIP_DECK_HEIGHT : voyage?.lift ?? 0);
@@ -664,17 +762,52 @@ export function createStage(
 
       perfMark("player");
       applyZoom(zoom, viewSize);
-      camera.position.copy(target).add(offset);
-      camera.lookAt(target);
+      if (photo) {
+        // The isometric view sits at 45 degrees; the photo camera orbits from there.
+        const azimuth = Math.PI / 4 + photo.yaw;
+        photoOffset.set(Math.cos(photoPitch) * Math.sin(azimuth), Math.sin(photoPitch), Math.cos(photoPitch) * Math.cos(azimuth)).multiplyScalar(photoDistance);
+        photoCamera.position.copy(target).add(photoOffset);
+        // A low camera must not sink into a rise in front of it.
+        const floor = terrain.groundAt(photoCamera.position.x, photoCamera.position.z) + 0.5;
+        if (photoCamera.position.y < floor) photoCamera.position.y = floor;
+        photoCamera.fov = photoFov;
+        photoCamera.aspect = aspect;
+        photoCamera.near = Math.max(0.1, photoDistance - 100);
+        photoCamera.far = photoDistance + 220;
+        photoCamera.updateProjectionMatrix();
+        photoCamera.lookAt(target);
+        activeCamera = photoCamera;
+        backdrop.root.visible = true;
+        backdrop.update(photoCamera, photoCamera.far, dt);
+        // Haze hides where the streamed ground ends: clear around the pivot, full just short of the edge.
+        const loaded = (LOAD_RADIUS + Math.ceil(zoom * EXTRA_LOAD_RADIUS)) * CHUNK_SIZE;
+        // With the ground ending inside the frame there is nothing to hide, so the haze stays beyond it.
+        fog.color.copy(photoHaze);
+        fog.near = photoHorizon ? photoDistance * Math.cos(photoPitch) + 0.8 * loaded : photoDistance + 4 * photoExtent;
+        fog.far = Math.max(fog.near + 8, photoDistance * Math.cos(photoPitch) + 0.97 * loaded);
+      } else {
+        camera.position.copy(target).add(offset);
+        camera.lookAt(target);
+        activeCamera = camera;
+        backdrop.root.visible = false;
+        fog.color.set(palette.background);
+        fog.near = 1e6;
+        fog.far = 2e6;
+      }
       sun.position.set(target.x - 14, target.y + 27, target.z + 11);
       sun.target.position.set(target.x, target.y - 1, target.z);
       sun.target.updateMatrixWorld();
       perfMark("cameraSetup");
       const glc = renderer.getContext() as WebGL2RenderingContext;
       perfGpuBegin(glc);
-      renderer.render(scene, camera);
+      renderer.render(scene, activeCamera);
       perfGpuEnd(glc);
       perfMark("renderer.render");
+      if (captureRequest) {
+        const done = captureRequest;
+        captureRequest = null;
+        done(snapshot());
+      }
       perfInfo({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
       if (waitingForView && arrivalProgress > 0) view.onShrineShimmer?.();
     },

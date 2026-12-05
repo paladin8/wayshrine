@@ -28,6 +28,8 @@ export interface GameState {
   /** The first ship departure ceremony has been completed in this save. */
   readonly shipLaunched: boolean;
   readonly pilgrimsWakeUsed: boolean;
+  /** Photos taken in photo mode on this journey. */
+  readonly photosTaken: number;
 }
 
 /** A region counts as seen when the player is within this distance of its shrine. Small at first: about what the camera shows. */
@@ -40,7 +42,7 @@ export const WAKE_REVEAL_DISTANCE = 110;
 const RUBBINGS_PER_REVEAL = 7;
 
 export function newGame(seed: string): GameState {
-  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false };
+  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false, photosTaken: 0 };
 }
 
 /** Restores a region's shrine. Restoring twice has no further effect. */
@@ -174,6 +176,11 @@ export function recordLanternUse(state: GameState): GameState {
   return state.lanternUsed ? state : { ...state, lanternUsed: true };
 }
 
+/** Counts a photo taken in photo mode. */
+export function recordPhoto(state: GameState): GameState {
+  return state.photosTaken >= Number.MAX_SAFE_INTEGER ? state : { ...state, photosTaken: state.photosTaken + 1 };
+}
+
 /** Records the first time the walking sticks are drawn on a mountain. */
 export function recordClimbUse(state: GameState): GameState {
   return state.climbingUsed ? state : { ...state, climbingUsed: true };
@@ -257,6 +264,8 @@ export interface SaveV4 extends Omit<SaveV3, "v"> {
 export interface SaveV5 extends Omit<SaveV4, "v"> {
   readonly v: 5;
   readonly pilgrimsWakeUsed?: boolean;
+  /** Added without a version bump: older v5 saves have none, which reads as zero. */
+  readonly photosTaken?: number;
 }
 
 export type SaveData = SaveV1 | SaveV2 | SaveV3 | SaveV4 | SaveV5;
@@ -285,6 +294,7 @@ export function serialize(state: GameState): SaveV5 {
     ashSandalsUsed: state.ashSandalsUsed,
     shipLaunched: state.shipLaunched,
     pilgrimsWakeUsed: state.pilgrimsWakeUsed,
+    photosTaken: state.photosTaken,
   };
 }
 
@@ -323,6 +333,7 @@ export function deserialize(data: SaveData, world?: World): GameState {
       ashSandalsUsed: data.ashSandalsUsed === true,
       shipLaunched: data.shipLaunched === true,
       pilgrimsWakeUsed: v === 5 && data.pilgrimsWakeUsed === true,
+      photosTaken: v === 5 && Number.isSafeInteger(data.photosTaken) && data.photosTaken! > 0 ? data.photosTaken! : 0,
     }, current);
   }
   if (state.restored.size === 0) return revealLandmarks(state, current);

@@ -30,6 +30,7 @@ function allText(m: Messages): string[] {
     m.mapNeeds("X"),
     ...Object.values(m.settings).flat().filter((v): v is string => typeof v === "string"),
     ...m.settings.controlGroups.flatMap((g) => [g.title, ...g.rows.map((r) => r[0])]),
+    ...m.settings.photoGroups.flatMap((g) => [g.title, ...g.rows.map((r) => r[0])]),
     ...Object.values(m.title).filter((v): v is string => typeof v === "string"),
     ...m.title.creditsLines,
     ...m.title.creditNotices,

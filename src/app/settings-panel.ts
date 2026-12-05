@@ -1,6 +1,6 @@
 import { LOCALES, LOCALE_NAMES, messagesFor } from "./i18n";
 import { CHARACTER_CHOICES, type SettingsStore } from "./settings";
-import { UI_FONT, setText } from "./style";
+import { WASHI_FIBRES, setText } from "./style";
 
 export interface SettingsPanel {
   isOpen(): boolean;
@@ -19,38 +19,50 @@ export interface SettingsPanelOptions {
   readonly escapeToggles?: boolean;
 }
 
+const INK = "#2a2424";
+const RED = "#d96b59";
+
+/**
+ * The options dialog, as the title screen shows it and as the game does: washi paper with the rods as bands at the
+ * top and bottom, serif italic for English and Yuji Syuku for Japanese. The title's other dialogs share this look.
+ */
 const CSS = `
+@font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:600;src:url("${import.meta.env.BASE_URL}fonts/cormorant-garamond-600-italic.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Yuji Syuku";src:url("${import.meta.env.BASE_URL}fonts/yuji-syuku-subset.woff2") format("woff2");font-display:swap}
 .hud .gear{width:34px;font-size:18px;line-height:1}
-.sp-overlay{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:#2a242455;pointer-events:auto;font:14px/1.4 ${UI_FONT};color:#2a2424}
+.sp-overlay{--ts-font:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif;--ts-track:.03em;--ts-size:23px;position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:#2a242466;pointer-events:auto;font-family:var(--ts-font);font-size:calc(var(--ts-size) - 3px);font-style:italic;font-weight:600;line-height:1.4;color:${INK}}
+.sp-overlay:lang(ja){--ts-font:"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;--ts-track:.14em;--ts-size:18px;font-style:normal;font-weight:400}
 .sp-overlay.open{display:flex}
-.sp-card{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px 20px;border-radius:16px;background:#fffaf0;border:1px solid #2a242433;box-shadow:0 8px 32px #0005;outline:none}
-.sp-options .sp-card{box-sizing:border-box;height:100dvh;max-height:100dvh}
-.sp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.sp-head h2{margin:0;font-size:18px}
-.sp-card h3{margin:16px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
-.sp-x{all:unset;cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:18px}
-.sp-x:hover{background:#2a242414}
+.sp-card{box-sizing:border-box;width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:40px 26px 38px;border:0;border-radius:6px;line-height:1.3;color:${INK};font-family:var(--ts-font);background:${WASHI_FIBRES},linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) top/100% 16px no-repeat,linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) bottom/100% 16px no-repeat,linear-gradient(#f8f1e0,#f3e9d2);background-origin:border-box;box-shadow:0 18px 44px #2a1a1470,inset 0 0 0 1px #8a654033;outline:none}
+.sp-options .sp-card{height:100dvh;max-height:100dvh}
+.sp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;background:linear-gradient(90deg,#0000,#5a443666 15%,#5a443666 85%,#0000) bottom/100% 1px no-repeat}
+.sp-head h2{margin:0;font:400 calc(var(--ts-size) + 4px)/1.2 var(--ts-font);letter-spacing:var(--ts-track)}
+.sp-card h3{margin:12px 0 6px;font:400 calc(var(--ts-size) - 3px)/1.2 var(--ts-font);letter-spacing:var(--ts-track);text-transform:none;opacity:.7;color:#a93a2f}
+.sp-x{all:unset;cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:18px;color:#5a4436}
+.sp-x:hover{background:#5a443618}
 .sp-row{display:grid;grid-template-columns:1fr auto 38px;align-items:center;gap:10px;margin:8px 0}
-.sp-row input[type=range]{width:140px;accent-color:#d96b59}
-.sp-row output{text-align:right;font-variant-numeric:tabular-nums;opacity:.7}
-.sp-check{display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer}
-.sp-check input{width:16px;height:16px;accent-color:#d96b59}
+.sp-row input[type=range]{width:140px;accent-color:${RED}}
+.sp-row output{text-align:right;font-variant-numeric:tabular-nums;opacity:.7;letter-spacing:var(--ts-track)}
+.sp-check{display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer;letter-spacing:var(--ts-track)}
+.sp-check input{width:16px;height:16px;accent-color:${RED}}
 .sp-langs{display:flex;gap:8px}
-.sp-lang{all:unset;cursor:pointer;flex:1;text-align:center;padding:7px 10px;border-radius:10px;border:1px solid #2a242433;background:#fff}
-.sp-lang[aria-pressed=true]{background:#d96b59;border-color:#d96b59;color:#fff}
-.sp-howto p{margin:6px 0;font-size:13px;line-height:1.45}
+.sp-lang{all:unset;cursor:pointer;flex:1;text-align:center;padding:7px 10px;border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;font-family:var(--ts-font);letter-spacing:var(--ts-track);font-size:calc(var(--ts-size) - 2px);color:${INK}}
+.sp-lang:hover{background:#d96b5926;color:#a93a2f}
+.sp-lang[aria-pressed=true]{background:${RED};border-color:#a93a2f;color:#fbf4e4}
+.sp-howto p{margin:4px 0;font-size:calc(var(--ts-size) - 5px);line-height:1.45;color:#4a3a30}
 .sp-tabs{display:flex;gap:6px;margin:4px 0 6px}
-.sp-tab{all:unset;cursor:pointer;flex:1;text-align:center;padding:6px 10px;border-radius:10px;border:1px solid #2a242433;background:#fff;font-size:17px}
+.sp-tab{all:unset;cursor:pointer;flex:1;text-align:center;padding:6px 10px;border-radius:4px;border:1px solid #5a443655;background:#fffaf0b0;font-family:var(--ts-font);font-size:calc(var(--ts-size) - 3px);letter-spacing:var(--ts-track);color:${INK}}
+.sp-tab:hover{background:#d96b5926}
 .sp-tab[aria-selected=true]{background:#2a2424;border-color:#2a2424;color:#fffaf0}
 .sp-controls[hidden],.sp-main[hidden]{display:none}
-.sp-controls h3{font-size:14px}
-.sp-controls dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0;font-size:16px;line-height:1.35}
+.sp-card .sp-controls dl+h3{margin-top:28px;padding-top:16px;border-top:1px solid #5a443630}
+.sp-controls dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0;font-size:max(15px,calc(var(--ts-size) - 5px));line-height:1.3}
 .sp-controls dt{margin:0}
-.sp-controls dd{margin:0;text-align:right;font-weight:600;max-width:230px}
-.sp-title-button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;margin-top:18px;text-align:center;padding:8px 10px;border-radius:10px;border:1px solid #2a242433;background:#fff}
+.sp-controls dd{margin:0;text-align:right;font-weight:600;max-width:260px}
+.sp-title-button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;margin-top:18px;text-align:center;padding:8px 10px;border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;font-family:var(--ts-font);letter-spacing:var(--ts-track);font-size:calc(var(--ts-size) - 2px);color:${INK}}
 .sp-title-button[hidden]{display:none}
 .sp-title-button+.sp-title-button{margin-top:8px}
-.sp-title-button:hover{background:#f6efe2}
+.sp-title-button:hover{background:#d96b5926;color:#a93a2f}
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -97,22 +109,25 @@ export function createSettingsPanel(
   tabs.setAttribute("role", "tablist");
   const tabSettings = el("button", "sp-tab", tabs);
   const tabControls = el("button", "sp-tab", tabs);
-  for (const tab of [tabSettings, tabControls]) {
+  const tabPhoto = el("button", "sp-tab", tabs);
+  for (const tab of [tabSettings, tabControls, tabPhoto]) {
     tab.type = "button";
     tab.setAttribute("role", "tab");
   }
   const controlsPane = el("div", "sp-controls", card);
   controlsPane.hidden = true;
+  const photoPane = el("div", "sp-controls", card);
+  photoPane.hidden = true;
   const main = el("div", "sp-main", card);
-  const showTab = (controls: boolean): void => {
-    controlsPane.hidden = !controls;
-    main.hidden = controls;
-    tabSettings.setAttribute("aria-selected", String(!controls));
-    tabControls.setAttribute("aria-selected", String(controls));
+  const panes = [[tabSettings, main], [tabControls, controlsPane], [tabPhoto, photoPane]] as const;
+  const showTab = (shown: number): void => {
+    panes.forEach(([tab, pane], i) => {
+      pane.hidden = i !== shown;
+      tab.setAttribute("aria-selected", String(i === shown));
+    });
   };
-  tabSettings.addEventListener("click", () => showTab(false));
-  tabControls.addEventListener("click", () => showTab(true));
-  showTab(false);
+  panes.forEach(([tab], i) => tab.addEventListener("click", () => showTab(i)));
+  showTab(0);
 
   const howHeading = el("h3", undefined, main);
   const howBody = el("div", "sp-howto", main);
@@ -199,7 +214,8 @@ export function createSettingsPanel(
     }));
     setText(tabSettings, t.tabSettings);
     setText(tabControls, t.tabControls);
-    controlsPane.replaceChildren(...t.controlGroups.flatMap((group) => {
+    setText(tabPhoto, t.tabPhoto);
+    const groupsOf = (groups: typeof t.controlGroups): HTMLElement[] => groups.flatMap((group) => {
       const h = document.createElement("h3");
       setText(h, group.title);
       const list = document.createElement("dl");
@@ -211,7 +227,9 @@ export function createSettingsPanel(
         list.append(dt, dd);
       }
       return [h, list];
-    }));
+    });
+    controlsPane.replaceChildren(...groupsOf(t.controlGroups));
+    photoPane.replaceChildren(...groupsOf(t.photoGroups));
     setText(audioHeading, t.audio);
     setText(music.label, t.music);
     setText(sfx.label, t.soundEffects);
@@ -255,7 +273,7 @@ export function createSettingsPanel(
     open = next;
     overlay.classList.toggle("open", open);
     if (open) {
-      showTab(false);
+      showTab(0);
       card.focus();
     }
     else (document.activeElement as HTMLElement | null)?.blur(); // hand the keyboard back to the game

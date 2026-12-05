@@ -59,6 +59,13 @@ describe("Steam milestones", () => {
     expect(earnedSteamAchievements(visited, 1, 66)).toEqual(["FIRST_LANDMARK", "FIRST_RUBBING"]);
   });
 
+  it("awards the first photo and the hundredth", () => {
+    const state = newGame("paper-crane");
+    expect(earnedSteamAchievements({ ...state, photosTaken: 1 }, 0, 66)).toEqual(["FIRST_PHOTO"]);
+    expect(earnedSteamAchievements({ ...state, photosTaken: 99 }, 0, 66)).toEqual(["FIRST_PHOTO"]);
+    expect(earnedSteamAchievements({ ...state, photosTaken: 100 }, 0, 66)).toEqual(["FIRST_PHOTO", "PHOTOS_100"]);
+  });
+
   it("awards saved gear uses and the two late restoration milestones", () => {
     const state = {
       ...newGame("paper-crane"),

@@ -34,6 +34,9 @@ export interface Prop {
   readonly regionId: string;
 }
 
+/** Fraction of procedural foliage placements to keep. */
+export const FOLIAGE_DENSITY = 0.8;
+
 /** Per-tile chance of each prop, before clustering. Order matters for determinism. */
 const SCATTER: Readonly<Record<Biome, ReadonlyArray<readonly [PropKind, number]>>> = {
   meadow: [
@@ -180,6 +183,7 @@ export function propsInChunk(
     cache.set(terrain, shared);
   }
   const rng = createRng(world.seed).fork(`props:${cx},${cz}`);
+  const foliageRng = rng.fork("foliage-density");
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
   const props: Prop[] = [];
@@ -217,6 +221,8 @@ export function propsInChunk(
       const rotation = rng.next() * Math.PI * 2;
       const variant = rng.next();
       let roll = rng.next();
+      // Roll per tile so different clearings never shift the thinning pattern.
+      const keepFoliage = foliageRng.chance(FOLIAGE_DENSITY);
 
       if (tile.ginzanSurface || tile.tokyoSurface || tile.fujiField || valleyProps.some((p) => p.kind === "farmhouse" && Math.hypot(x - p.x, z - p.z) < 2.8)) continue;
       if (hirosaki && tile.regionId === hirosaki.regionId && hirosakiClearing(hirosaki, x, z)) continue;
@@ -244,6 +250,7 @@ export function propsInChunk(
         const woody = kind === "tree" || kind === "pine" || kind === "bush";
         const density = woody ? groveDensity : kind === "flower" ? bloomDensity : stoneDensity;
         if (roll < chance * density) {
+          if ((woody || kind === "flower") && !keepFoliage) break;
           const scale = kind === "tree" || kind === "pine"
             ? 0.65 + 1.85 * size ** 2.8
             : kind === "rock" || kind === "crag"

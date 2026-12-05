@@ -33,7 +33,7 @@ export { groundHeight, groundOf, surfaceHeight } from "./landmark-ground";
 export type { LandmarkGround } from "./landmark-ground";
 export { CHUNK_SIZE, PLATEAU_RADIUS, createTerrain, landmarkWaterLevel, plateauBase, plateauDistance } from "./terrain-grid";
 export type { Terrain, Tile } from "./terrain-grid";
-export { PROP_KINDS, SHRINE_CLEARING_RADIUS, propsInChunk } from "./props";
+export { FOLIAGE_DENSITY, PROP_KINDS, SHRINE_CLEARING_RADIUS, propsInChunk } from "./props";
 export type { Prop, PropKind } from "./props";
 export { MONUMENT_CLEARING, MONUMENT_EDGE_MARGIN, monumentsAroundChunk, planMonuments } from "./monuments";
 export type { HaikuSceneKind, Monument, MonumentPlan, MonumentSpec } from "./monuments";

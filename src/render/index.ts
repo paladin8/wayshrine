@@ -1,5 +1,6 @@
 export { createStage } from "./stage";
-export type { Stage, StageView } from "./stage";
+export { PHOTO_LIMITS } from "./stage";
+export type { PhotoCamera, Stage, StageView } from "./stage";
 export type { QualityChoice, QualityState } from "./quality";
 export { palette } from "./palette";
 export { CHARACTER_VARIANTS } from "./character";

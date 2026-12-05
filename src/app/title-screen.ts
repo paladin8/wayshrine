@@ -6,7 +6,7 @@ import { activateFocused, navigatePanel, pressKey } from "./input/panel-nav";
 import { createSettingsPanel } from "./settings-panel";
 import { randomSeed, withJourneyLock, type SaveSlot, type SaveStore } from "./saves";
 import type { SettingsStore } from "./settings";
-import { UI_FONT, setText } from "./style";
+import { UI_FONT, WASHI_FIBRES, setText } from "./style";
 
 /**
  * The game's logo: set this to an image URL (such as "/images/logo.png") and it replaces the placeholder box.
@@ -35,7 +35,6 @@ const TITLE_TRACK = "homeward-breeze";
 const INK = "#2a2424";
 const RED = "#d96b59";
 
-const WASHI_FIBRES = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85 .35' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .52  0 0 0 0 .40  0 0 0 0 .26  0 0 0 .26 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
 
 const CSS = `
 @font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:600;src:url("${import.meta.env.BASE_URL}fonts/cormorant-garamond-600-italic.woff2") format("woff2");font-display:swap}
@@ -78,25 +77,14 @@ const CSS = `
 .ts-btn.danger,.ts-root .sp-card .ts-btn.danger{background:#c4140b;border-color:#6e0a05;color:#fff;font-weight:700;text-shadow:0 1px 0 #4d0804;box-shadow:inset 0 1px 0 #ff8a80aa,0 2px 10px #c4140b88}
 .ts-btn.danger:hover,.ts-btn.danger:focus-visible,.ts-root .sp-card .ts-btn.danger:hover,.ts-root .sp-card .ts-btn.danger:focus-visible{background:#e3170d;border-color:#6e0a05;color:#fff;box-shadow:inset 0 1px 0 #ffb0a8cc,0 2px 14px #e3170dcc}
 .ts-btn.quiet:hover,.ts-btn.quiet:focus-visible{background:#2a242414}
-/* the dialogs: the same washi paper, with the rods as bands at the top and bottom */
-.ts-root .sp-overlay{background:#2a242466;font-family:var(--ts-font);font-size:calc(var(--ts-size) - 3px)}
-.ts-root .sp-card{width:min(600px,calc(100vw - 32px));border:0;border-radius:6px;padding:40px 26px 38px;color:${INK};font-family:var(--ts-font);background:${WASHI_FIBRES},linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) top/100% 16px no-repeat,linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) bottom/100% 16px no-repeat,linear-gradient(#f8f1e0,#f3e9d2);background-origin:border-box;box-shadow:0 18px 44px #2a1a1470,inset 0 0 0 1px #8a654033}
-.ts-root .sp-head{margin-bottom:10px;padding-bottom:8px;background:linear-gradient(90deg,#0000,#5a443666 15%,#5a443666 85%,#0000) bottom/100% 1px no-repeat}
-.ts-root .sp-head h2{font:400 calc(var(--ts-size) + 4px)/1.2 var(--ts-font);letter-spacing:var(--ts-track)}
-.ts-root .sp-card{line-height:1.3}
-.ts-root .sp-howto p{margin:4px 0}
-.ts-root .sp-card h3{font:400 calc(var(--ts-size) - 3px)/1.2 var(--ts-font);letter-spacing:var(--ts-track);text-transform:none;opacity:.7;margin:12px 0 6px;color:#a93a2f}
-.ts-root .sp-x{border-radius:4px;color:#5a4436}
-.ts-root .sp-x:hover{background:#5a443618}
-.ts-root .sp-row output,.ts-root .sp-check,.ts-root .sp-row label{letter-spacing:var(--ts-track)}
-.ts-root .sp-lang,.ts-root .sp-title-button,.ts-root .sp-card .ts-btn{font-family:var(--ts-font);letter-spacing:var(--ts-track);border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;color:${INK};font-size:calc(var(--ts-size) - 2px)}
-.ts-root .sp-lang:hover,.ts-root .sp-card .ts-btn:hover,.ts-root .sp-card .ts-btn:focus-visible{background:#d96b5926;color:#a93a2f}
-.ts-root .sp-lang[aria-pressed=true],.ts-root .sp-card .ts-btn.primary{background:${RED};border-color:#a93a2f;color:#fbf4e4}
+.ts-root .sp-card .ts-btn{font-family:var(--ts-font);letter-spacing:var(--ts-track);border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;color:${INK};font-size:calc(var(--ts-size) - 2px)}
+.ts-root .sp-card .ts-btn:hover,.ts-root .sp-card .ts-btn:focus-visible{background:#d96b5926;color:#a93a2f}
+.ts-root .sp-card .ts-btn.primary{background:${RED};border-color:#a93a2f;color:#fbf4e4}
 .ts-root .sp-card .ts-btn.primary:hover,.ts-root .sp-card .ts-btn.primary:focus-visible{background:#c85d4c;color:#fff}
 .ts-root .sp-card .ts-input{font-family:var(--ts-font);font-size:calc(var(--ts-size) - 2px);letter-spacing:var(--ts-track);border:0;border-bottom:1px solid #5a4436;border-radius:2px;background:#fffaf0b0;padding:9px 10px}
 .ts-root .sp-card .ts-input:focus{box-shadow:0 1px 0 ${RED};border-bottom-color:${RED}}
 .ts-root .ts-label{font-size:calc(var(--ts-size) - 4px);text-transform:none;letter-spacing:var(--ts-track);opacity:.75;color:#a93a2f}
-.ts-root .ts-help,.ts-root .ts-credit,.ts-root .sp-howto p{font-size:calc(var(--ts-size) - 5px);opacity:1;color:#4a3a30}
+.ts-root .ts-help,.ts-root .ts-credit{font-size:calc(var(--ts-size) - 5px);opacity:1;color:#4a3a30}
 .ts-root .ts-credit.author{font-size:calc(var(--ts-size) - 1px);font-weight:400}
 .ts-root .ts-save{border-radius:4px;border:1px solid #5a443640;background:#fffaf0a0}
 .ts-root .ts-save b{font-weight:400;font-size:calc(var(--ts-size) - 2px)}

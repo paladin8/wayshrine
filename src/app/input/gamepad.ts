@@ -31,7 +31,7 @@ const DPAD_UP = 12, DPAD_DOWN = 13, DPAD_LEFT = 14, DPAD_RIGHT = 15;
 
 const BUTTON_ACTIONS: readonly (readonly [number, Action])[] = [
   [A, "act"], [B, "back"], [Y, "journal"], [X, "backpack"], [LB, "pagePrev"], [RB, "pageNext"],
-  [VIEW, "map"], [MENU, "menu"], [L3, "overview"], [R3, "overview"], [RT, "box"],
+  [VIEW, "map"], [MENU, "menu"], [L3, "overview"], [R3, "photo"], [RT, "box"],
 ];
 
 const NAV_FIRST_DELAY = 0.4;

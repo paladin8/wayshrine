@@ -21,6 +21,7 @@ export {
   recordAshSandalsUse,
   recordGetaUse,
   recordLanternUse,
+  recordPhoto,
   recordSnowshoeUse,
   recordPilgrimsWakeUse,
   resetGame,

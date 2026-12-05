@@ -10,6 +10,8 @@
   "FIRST_LANTERN": { "name": "A Light Among the Cedars", "description": "Light your lantern in the dark forest." },
   "FIRST_ASH_SANDALS": { "name": "Walking on Ash", "description": "Use your ash sandals for the first time." },
   "FIRST_SAILING": { "name": "Beyond the Headlands", "description": "Launch your ship onto the open sea." },
+  "FIRST_PHOTO": { "name": "A Moment Kept", "description": "Take your first photo." },
+  "PHOTOS_100": { "name": "One Hundred Famous Views", "description": "Take 100 photos in one journey." },
   "PILGRIMS_WAKE": { "name": "Pilgrim’s Wake", "description": "Awaken Pilgrim’s Wake by restoring 58 landmarks." },
   "ALL_LANDMARKS": { "name": "Journey Complete", "description": "Restore every landmark in one journey." }
 }

@@ -37,6 +37,7 @@ Walk up to a shrine or landmark and restore it. Restored landmarks earn stars, a
 | Restore, read, board, skip | E, Space or Enter | A | Action button |
 | Map | M | View | Map button |
 | Overhead view | Z | Stick click | Overview button |
+| Photo mode | P (drag to orbit, scroll to zoom, Enter to save a PNG) | Sticks, triggers, A, B once open | — |
 | Journal | J | Y | Journal button |
 | Backpack | I | X | Backpack button |
 | Rubbing box | B | Right trigger | Box button |

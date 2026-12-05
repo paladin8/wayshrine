@@ -1,7 +1,7 @@
 /** The game's verbs. Devices produce these; game code never sees a key code, a button or a touch. */
 export type Action =
   | "act" | "back" | "menu" | "map" | "journal" | "backpack" | "box"
-  | "overview" | "mute" | "pagePrev" | "pageNext";
+  | "overview" | "photo" | "mute" | "pagePrev" | "pageNext";
 
 export type Device = "keyboard" | "gamepad" | "touch";
 

@@ -37,6 +37,46 @@ const TREE_FORMS: Readonly<Record<string, { readonly height: number; readonly bu
       leaf(0xa5a45f, 0.34, 1.9, 0.32, 0.31, 0.35, 0.35),
     ];
   } },
+  "winter birch": { height: 2.7, build: (variant) => {
+    const h = 2.38 + variant * 0.10;
+    const fork: Point3 = [0.10, h * 0.58, -0.02];
+    const left: Point3 = [-0.46, h * 0.79, -0.24];
+    const right: Point3 = [0.54, h * 0.82, 0.24];
+    const tip: Point3 = [0.28, h * 0.89, 0.03];
+    return [
+      branch([0, 0, 0], fork, 0.126, 0xb5b5aa),
+      branch(fork, tip, 0.078, paleBark),
+      branch(tip, [0.42, h, 0.02], 0.037, 0x807c73),
+      branch(fork, left, 0.062, 0xb4ada1),
+      branch(left, [-0.62, h * 0.94, -0.30], 0.033, 0x70665f),
+      branch(left, [-0.93, h * 0.86, -0.13], 0.026, 0x756e68),
+      branch([0.16, h * 0.68, 0], right, 0.050, 0xb8b0a3),
+      branch(right, [0.74, h * 0.94, 0.29], 0.028, 0x756e68),
+      branch(right, [0.56, h * 0.91, 0.56], 0.027, 0x827870),
+      branch([0.22, h * 0.79, 0.01], [0.02, h * 0.96, 0.39], 0.033, 0x847c74),
+      branch([0.021, h * 0.12, 0.109], [0.034, h * 0.15, 0.107], 0.026, 0x64615e),
+      branch([0.062, h * 0.32, 0.092], [0.080, h * 0.34, 0.090], 0.024, 0x6d6662),
+    ];
+  } },
+  "winter rowan": { height: 2.05, build: (variant) => {
+    const rise = variant * 0.075;
+    const knee: Point3 = [0.18, 0.69, -0.09];
+    const fork: Point3 = [0.08, 1.18 + rise, 0.02];
+    const left: Point3 = [-0.51, 1.31 + rise, -0.28];
+    const right: Point3 = [0.61, 1.49 + rise, 0.18];
+    return [
+      branch([0, 0, 0], knee, 0.154, 0x665953),
+      branch(knee, fork, 0.125, 0x655755),
+      branch(fork, [-0.04, 1.94 + rise, 0.22], 0.047, 0x7c6d65),
+      branch(knee, left, 0.087, 0x766760),
+      branch(left, [-0.86, 1.57 + rise, -0.41], 0.043, 0x71625c),
+      branch(left, [-0.50, 1.73 + rise, 0.03], 0.034, 0x817066),
+      branch(fork, right, 0.074, 0x786a61),
+      branch(right, [0.75, 1.86 + rise, 0.28], 0.041, 0x89796e),
+      branch(right, [0.96, 1.61 + rise, -0.07], 0.032, 0x786b64),
+      branch(fork, [0.22, 1.70 + rise, -0.52], 0.044, 0x796d64),
+    ];
+  } },
   "red maple": { height: 2.1, build: (variant) => {
     const leaves = [0xa45f49, 0xb86a4d, 0xc28253, 0xa26a4e];
     return [
@@ -139,7 +179,7 @@ type Understory = keyof typeof UNDERSTORY_FORMS;
 const TREES: Partial<Record<Biome, readonly string[]>> = {
   meadow: ["tree", "tree", "white birch", "red maple", "umbrella pine", "gold ginkgo", "streamside alder"],
   forest: ["cedar", "cedar", "cedar", "forked hinoki", "forked hinoki", "red maple", "sasa bamboo"],
-  snow: ["pine", "pine", "white birch", "white birch", "wind-pruned black pine"],
+  snow: ["pine", "pine", "pine", "winter birch", "winter rowan"],
   water: ["trailing willow", "trailing willow", "streamside alder", "white birch"],
   sea: ["wind-pruned black pine", "wind-pruned black pine", "umbrella pine"],
   marsh: ["streamside alder", "trailing willow", "white birch"],

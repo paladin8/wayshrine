@@ -72,6 +72,17 @@ export interface Messages {
     readonly welcomeGamepad: string;
     readonly welcomeTouch: string;
   };
+  readonly photo: {
+    readonly hint: string;
+    readonly capture: string;
+    readonly hideTraveller: string;
+    readonly showTraveller: string;
+    readonly exit: string;
+    /** Label of the camera button that opens photo mode. */
+    readonly open: string;
+    readonly saved: string;
+    readonly failed: string;
+  };
   readonly promptRestore: string;
   readonly promptRestoreLandmark: string;
   readonly promptSkip: string;
@@ -121,6 +132,9 @@ export interface Messages {
     readonly tabControls: string;
     /** The controls tab: a titled list of [what, how] rows per kind of device. */
     readonly controlGroups: readonly { readonly title: string; readonly rows: readonly (readonly [string, string])[] }[];
+    readonly tabPhoto: string;
+    /** The photo mode tab, in the same shape as the controls tab. */
+    readonly photoGroups: readonly { readonly title: string; readonly rows: readonly (readonly [string, string])[] }[];
     readonly fullscreen: string;
     readonly leaveWithoutSaving: string;
     readonly keepPlaying: string;

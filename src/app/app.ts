@@ -41,6 +41,7 @@ import {
   recordAshSandalsUse,
   recordGetaUse,
   recordLanternUse,
+  recordPhoto,
   recordSnowshoeUse,
   recordPilgrimsWakeUse,
   nextShrine,
@@ -80,6 +81,7 @@ import { activateFocused, createInput, formatPrompt, navigatePanel, pressKey, wa
 import { NO_MOVE, strongest } from "./input/actions";
 import { createMusicButton } from "./music-button";
 import { createNotebook } from "./notebook";
+import { createPhotoMode } from "./photo-mode";
 import { projectStarMap } from "./star-map";
 import { createRailwayView } from "./railway-view";
 import { browserStorage, createSaveStore, withJourneyLock, type SaveSlot, type SaveStore } from "./saves";
@@ -1044,6 +1046,14 @@ function startGame(
       completion.close();
       return;
     }
+    if (photo.active) {
+      // The camera owns the pad: A takes the photo and B or Menu leaves.
+      if (action === "act") photo.capture();
+      else if (action === "back" || action === "menu") photo.close();
+      else if (action === "pagePrev") photo.lens(-1);
+      else if (action === "pageNext") photo.lens(1);
+      return;
+    }
     const modal = modalOpen();
     switch (action) {
       case "menu":
@@ -1079,6 +1089,9 @@ function startGame(
       case "map":
         if (!modal && !monumentUi.isReading()) minimap.toggleExpanded();
         return;
+      case "photo":
+        photo.request();
+        return;
       case "overview":
         if (!modal && !momentBusy() && overviewTime >= OVERVIEW_SECONDS) overviewTime = 0;
         return;
@@ -1101,6 +1114,20 @@ function startGame(
     cues.stop("walk-water");
     movementCue = undefined;
   };
+  const photo = createPhotoMode(container, {
+    canOpen: () => !modalOpen() && !minimap.isExpanded() && !monumentUi.isReading() && !momentBusy() && !trainRide
+      && !boatVoyage && !shipVoyage && !pilgrimsWakeMoment,
+    onOpen: releaseMovement,
+    toggleMute: () => settings.update({ muted: !settings.get().muted }),
+    capture: () => stage.capture(),
+    fileStem: () => `wayshrine-${world.seed}`,
+    messages: () => messagesFor(settings.get().language).photo,
+    onCaptured: () => {
+      state = recordPhoto(state);
+      saveGame(state);
+    },
+    debug,
+  });
   function showCompletion(finalLandmark?: Region): void {
     releaseMovement();
     monumentUi.dismissReading();
@@ -1154,8 +1181,10 @@ function startGame(
       saveGame(state);
     }
     const padInput = input.poll(now / 1000);
+    if (photo.active && (momentBusy() || trainRide || boatVoyage || shipVoyage || pilgrimsWakeMoment || modalOpen())) photo.close();
+    photo.update(dt, input.device() === "gamepad" ? { pan: padInput.pad.move, look: padInput.pad.look, zoom: padInput.pad.zoom } : null);
     const mapOpen = minimap.isExpanded();
-    const live = !modalOpen() && !mapOpen && !monumentUi.isReading();
+    const live = !modalOpen() && !mapOpen && !monumentUi.isReading() && !photo.active;
     const wanted = live ? strongest({ right: any(KEY_RIGHT) - any(KEY_LEFT), up: any(KEY_UP) - any(KEY_DOWN) }, padInput.move) : NO_MOVE;
     const right = wanted.right;
     const up = wanted.up;
@@ -1398,7 +1427,7 @@ function startGame(
       : stone && isLegible(state, stone) ? "read"
       : null;
     input.touch.setText({ rotate: t.controls.rotate, act: t.controls.act, map: t.controls.map, box: t.controls.box, overview: t.controls.overview });
-    input.touch.setVisible(device === "touch" && !modalOpen() && !monumentUi.isReading());
+    input.touch.setVisible(device === "touch" && !modalOpen() && !monumentUi.isReading() && !photo.active);
     input.touch.setAct(actKind);
     if (state.collected.length !== drawnCollected || prefs.language !== drawnLanguage) {
       drawnCollected = state.collected.length;
@@ -1478,7 +1507,7 @@ function startGame(
     railView?.(railFrame, railPreparing, t.railway);
     stage.render(dt, {
       player: railPlayer, facing, state: trainRide?.visibleState ?? state,
-      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: settings.get().character, capabilities: caps, overviewZoom: cameraZoom, awakening: scene, wakes,
+      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: settings.get().character, capabilities: caps, overviewZoom: cameraZoom, photo: photo.camera(), awakening: scene, wakes,
       lighting,
       voyage: voyageFrame,
       train: railFrame,
