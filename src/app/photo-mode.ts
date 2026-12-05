@@ -1,4 +1,4 @@
-import { PHOTO_LIMITS, type PhotoCamera } from "../render";
+import { PHOTO_LIMITS, type PhotoCamera, type PhotoCapture } from "../render";
 import type { Messages } from "./i18n";
 import type { Move } from "./input/actions";
 import { setText, UI_FONT } from "./style";
@@ -51,12 +51,12 @@ export interface PhotoModeOptions {
   /** Mute stays available while the other keys belong to the camera. */
   toggleMute(): void;
   /** A PNG of the next frame, or null if it could not be made. */
-  capture(): Promise<Blob | null>;
+  capture(): Promise<PhotoCapture | null>;
   /** Start of the saved file's name. */
   fileStem(): string;
   messages(): Messages["photo"];
   /** A photo was saved: the game counts it. */
-  onCaptured(): void;
+  onCaptured(landmarkId: string | undefined): void;
   /** Shows the camera's pitch, lens and so on in a corner, for sharing a view. */
   debug?: boolean;
 }
@@ -226,14 +226,14 @@ export function createPhotoMode(container: HTMLElement, options: PhotoModeOption
     wake();
     void options
       .capture()
-      .then((blob) => {
-        if (!blob) {
+      .then((photo) => {
+        if (!photo) {
           say(options.messages().failed);
           return;
         }
         const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
         const stem = options.fileStem().replace(/[^\p{L}\p{N}._-]+/gu, "-");
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(photo.blob);
         const link = document.createElement("a");
         link.href = url;
         link.download = `${stem}-${stamp}.png`;
@@ -244,7 +244,7 @@ export function createPhotoMode(container: HTMLElement, options: PhotoModeOption
         flash.classList.add("on");
         requestAnimationFrame(() => requestAnimationFrame(() => flash.classList.remove("on")));
         say(options.messages().saved);
-        options.onCaptured();
+        options.onCaptured(photo.landmarkId);
       })
       .catch(() => say(options.messages().failed))
       .finally(() => {

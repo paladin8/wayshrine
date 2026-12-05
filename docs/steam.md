@@ -22,6 +22,8 @@ The file holds all journeys for that Steam account, including progress, last-pla
 
 Create one community achievement for each entry in [the achievement catalog](../desktop/steam-achievements.json). Use its key as the Steam **API Name** and its values for the display name and description. Add locked and unlocked icons, then save and publish the definitions. The game reports achievement milestones during play and checks previous progress when a journey is opened. [Valve’s achievement setup](https://partner.steamgames.com/doc/features/achievements)
 
+Create `LANDMARK_ALBUM`, `FUJI_TRAIN_RIDE`, and `HAIKU_SCENE_RUBBING` in Steamworks. `LANDMARK_ALBUM` replaces `PHOTOS_100` and uses a new API name because it tracks distinct restored landmarks framed in photos. Earlier photo totals still count for the first-photo achievement. The changed `PILGRIMS_WAKE` description matches the first automatic restoration, with the same API name.
+
 ## Verify on a Steam beta branch
 
 1. Upload both builds and install the beta from the Steam library on Windows. Start a saved journey, restore a shrine, collect a rubbing, and quit through Settings. Check that Steam reports the Cloud status as up to date and that the achievements appear in the library.

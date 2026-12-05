@@ -30,6 +30,9 @@ export interface GameState {
   readonly pilgrimsWakeUsed: boolean;
   /** Photos taken in photo mode on this journey. */
   readonly photosTaken: number;
+  /** Distinct restored landmarks framed in photos on this journey. */
+  readonly photographedLandmarks: readonly string[];
+  readonly fujiTrainRidden: boolean;
 }
 
 /** A region counts as seen when the player is within this distance of its shrine. Small at first: about what the camera shows. */
@@ -42,7 +45,7 @@ export const WAKE_REVEAL_DISTANCE = 110;
 const RUBBINGS_PER_REVEAL = 7;
 
 export function newGame(seed: string): GameState {
-  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false, photosTaken: 0 };
+  return { seed, restored: new Set(), explored: new Set(), revealedLandmarks: new Set(), shrineCredits: 0, collected: [], boatLaunched: false, snowshoesUsed: false, climbingUsed: false, getaUsed: false, lanternUsed: false, ashSandalsUsed: false, shipLaunched: false, pilgrimsWakeUsed: false, photosTaken: 0, photographedLandmarks: [], fujiTrainRidden: false };
 }
 
 /** Restores a region's shrine. Restoring twice has no further effect. */
@@ -177,8 +180,18 @@ export function recordLanternUse(state: GameState): GameState {
 }
 
 /** Counts a photo taken in photo mode. */
-export function recordPhoto(state: GameState): GameState {
-  return state.photosTaken >= Number.MAX_SAFE_INTEGER ? state : { ...state, photosTaken: state.photosTaken + 1 };
+export function recordPhoto(state: GameState, landmarkId?: string): GameState {
+  const photographedLandmarks = landmarkId && !state.photographedLandmarks.includes(landmarkId)
+    ? [...state.photographedLandmarks, landmarkId]
+    : state.photographedLandmarks;
+  const photosTaken = Math.min(Number.MAX_SAFE_INTEGER, state.photosTaken + 1);
+  if (photosTaken === state.photosTaken && photographedLandmarks === state.photographedLandmarks) return state;
+  return { ...state, photosTaken, photographedLandmarks };
+}
+
+/** Records arrival at the other Mount Fuji station. */
+export function recordFujiTrainRide(state: GameState): GameState {
+  return state.fujiTrainRidden ? state : { ...state, fujiTrainRidden: true };
 }
 
 /** Records the first time the walking sticks are drawn on a mountain. */
@@ -266,6 +279,8 @@ export interface SaveV5 extends Omit<SaveV4, "v"> {
   readonly pilgrimsWakeUsed?: boolean;
   /** Added without a version bump: older v5 saves have none, which reads as zero. */
   readonly photosTaken?: number;
+  readonly photographedLandmarks?: readonly string[];
+  readonly fujiTrainRidden?: boolean;
 }
 
 export type SaveData = SaveV1 | SaveV2 | SaveV3 | SaveV4 | SaveV5;
@@ -295,6 +310,8 @@ export function serialize(state: GameState): SaveV5 {
     shipLaunched: state.shipLaunched,
     pilgrimsWakeUsed: state.pilgrimsWakeUsed,
     photosTaken: state.photosTaken,
+    photographedLandmarks: [...state.photographedLandmarks],
+    fujiTrainRidden: state.fujiTrainRidden,
   };
 }
 
@@ -320,6 +337,10 @@ export function deserialize(data: SaveData, world?: World): GameState {
         else restored.delete(tokyo.id);
       }
     }
+    const landmarkIds = new Set(current.landmarks.map(region => region.landmark!.id));
+    const photographedLandmarks = v === 5 && Array.isArray(data.photographedLandmarks)
+      ? [...new Set(data.photographedLandmarks.filter(id => landmarkIds.has(id)))]
+      : [];
     const shrineCredits = Number.isSafeInteger(data.shrineCredits) ? Math.max(0, data.shrineCredits) : 0;
     return revealLandmarks({
       ...state,
@@ -333,6 +354,8 @@ export function deserialize(data: SaveData, world?: World): GameState {
       ashSandalsUsed: data.ashSandalsUsed === true,
       shipLaunched: data.shipLaunched === true,
       pilgrimsWakeUsed: v === 5 && data.pilgrimsWakeUsed === true,
+      photographedLandmarks,
+      fujiTrainRidden: v === 5 && data.fujiTrainRidden === true,
       photosTaken: v === 5 && Number.isSafeInteger(data.photosTaken) && data.photosTaken! > 0 ? data.photosTaken! : 0,
     }, current);
   }

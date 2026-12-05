@@ -1,9 +1,11 @@
-import { PILGRIMS_WAKE_STARS } from "../world";
+import { monumentSpecs } from "../content";
 import type { GameState } from "../game";
 import type achievements from "../../desktop/steam-achievements.json";
 import { isJourneyStorageKey, memoryStorage, type StorageLike } from "./saves";
 
 type AchievementId = keyof typeof achievements;
+
+const haikuSceneIds = new Set(monumentSpecs.filter(spec => spec.kind === "haiku" && spec.scene).map(spec => spec.id));
 
 export interface SteamSaveSnapshot {
   readonly version: 1;
@@ -84,8 +86,10 @@ export function earnedSteamAchievements(state: GameState, landmarkCount: number,
   if (state.ashSandalsUsed) awards.push("FIRST_ASH_SANDALS");
   if (state.shipLaunched) awards.push("FIRST_SAILING");
   if (state.photosTaken >= 1) awards.push("FIRST_PHOTO");
-  if (state.photosTaken >= 100) awards.push("PHOTOS_100");
-  if (landmarkCount >= PILGRIMS_WAKE_STARS) awards.push("PILGRIMS_WAKE");
+  if (state.photographedLandmarks.length >= 10) awards.push("LANDMARK_ALBUM");
+  if (state.fujiTrainRidden) awards.push("FUJI_TRAIN_RIDE");
+  if (state.collected.some(id => haikuSceneIds.has(id))) awards.push("HAIKU_SCENE_RUBBING");
+  if (state.pilgrimsWakeUsed) awards.push("PILGRIMS_WAKE");
   if (totalLandmarks > 0 && landmarkCount === totalLandmarks) awards.push("ALL_LANDMARKS");
   return awards;
 }

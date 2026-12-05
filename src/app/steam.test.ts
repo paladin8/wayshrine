@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { monumentSpecs } from "../content";
 import { newGame } from "../game";
 import { PILGRIMS_WAKE_STARS } from "../world";
 import { createSaveStore, memoryStorage } from "./saves";
@@ -59,11 +60,22 @@ describe("Steam milestones", () => {
     expect(earnedSteamAchievements(visited, 1, 66)).toEqual(["FIRST_LANDMARK", "FIRST_RUBBING"]);
   });
 
-  it("awards the first photo and the hundredth", () => {
+  it("awards the first photo and an album of ten different landmarks", () => {
+    const state = { ...newGame("paper-crane"), photosTaken: 100 };
+    const ids = Array.from({ length: 10 }, (_, i) => String(i));
+    expect(earnedSteamAchievements(state, 0, 66)).toEqual(["FIRST_PHOTO"]);
+    expect(earnedSteamAchievements({ ...state, photographedLandmarks: ids.slice(0, 9) }, 10, 66)).toEqual(["FIRST_LANDMARK", "FIRST_PHOTO"]);
+    expect(earnedSteamAchievements({ ...state, photographedLandmarks: ids }, 10, 66)).toContain("LANDMARK_ALBUM");
+  });
+
+  it("awards the Fuji ride and only rubbings with a haiku scene", () => {
     const state = newGame("paper-crane");
-    expect(earnedSteamAchievements({ ...state, photosTaken: 1 }, 0, 66)).toEqual(["FIRST_PHOTO"]);
-    expect(earnedSteamAchievements({ ...state, photosTaken: 99 }, 0, 66)).toEqual(["FIRST_PHOTO"]);
-    expect(earnedSteamAchievements({ ...state, photosTaken: 100 }, 0, 66)).toEqual(["FIRST_PHOTO", "PHOTOS_100"]);
+    const saying = monumentSpecs.find(spec => spec.kind !== "haiku")!;
+    const haiku = monumentSpecs.find(spec => spec.kind === "haiku" && spec.scene)!;
+    expect(earnedSteamAchievements({ ...state, fujiTrainRidden: true, collected: [saying.id] }, 0, 66))
+      .toEqual(["FIRST_RUBBING", "FUJI_TRAIN_RIDE"]);
+    expect(earnedSteamAchievements({ ...state, collected: [haiku.id] }, 0, 66))
+      .toEqual(["FIRST_RUBBING", "HAIKU_SCENE_RUBBING"]);
   });
 
   it("awards saved gear uses and the two late restoration milestones", () => {
@@ -77,7 +89,8 @@ describe("Steam milestones", () => {
       "FIRST_LANDMARK", "FIRST_RUBBING", "RUBBINGS_100", "FIRST_VOYAGE", "FIRST_SNOWSHOES",
       "FIRST_CLIMB", "FIRST_GETA", "FIRST_LANTERN", "FIRST_ASH_SANDALS", "FIRST_SAILING",
     ]);
-    expect(earnedSteamAchievements(state, PILGRIMS_WAKE_STARS, 66).at(-1)).toBe("PILGRIMS_WAKE");
-    expect(earnedSteamAchievements(state, 66, 66).slice(-2)).toEqual(["PILGRIMS_WAKE", "ALL_LANDMARKS"]);
+    expect(earnedSteamAchievements(state, PILGRIMS_WAKE_STARS, 66)).not.toContain("PILGRIMS_WAKE");
+    expect(earnedSteamAchievements({ ...state, pilgrimsWakeUsed: true }, PILGRIMS_WAKE_STARS, 66)).toContain("PILGRIMS_WAKE");
+    expect(earnedSteamAchievements(state, 66, 66).at(-1)).toBe("ALL_LANDMARKS");
   });
 });

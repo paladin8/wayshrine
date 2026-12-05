@@ -1,7 +1,7 @@
 import { perfMark, perfInfo, perfGpuBegin, perfGpuEnd } from "./profile";
 import * as THREE from "three";
 import { lifeAt, railwayPowered, vitality, type GameState, type RestorationWake, type TrainFrame, type VoyageFrame } from "../game";
-import { BIOME_REQUIRES, CHUNK_SIZE, hokoraOf, waveOriginOf, isWater, plateauBase, railwayClearance, type MonumentPlan, type Obstacle, type Obstacles, type Point, type Terrain, type Capability, type FujiRailway } from "../world";
+import { BIOME_REQUIRES, CHUNK_SIZE, hokoraOf, waveOriginOf, isWater, plateauBase, plateauDistance, railwayClearance, type MonumentPlan, type Obstacle, type Obstacles, type Point, type Terrain, type Capability, type FujiRailway } from "../world";
 import { createAmbient } from "./ambient";
 import { buildFujiTrain } from "./fuji-train";
 import { createFujiVista } from "./fuji-vista";
@@ -135,6 +135,11 @@ export interface StageView {
   };
 }
 
+export interface PhotoCapture {
+  readonly blob: Blob;
+  readonly landmarkId?: string;
+}
+
 /** A free perspective camera orbiting a pivot beside the traveller (photo mode). */
 export interface PhotoCamera {
   /** Rotation about the vertical axis from the isometric view, radians. */
@@ -182,7 +187,7 @@ export interface Stage {
   setQuality(choice: QualityChoice): void;
   render(dtSeconds: number, view: StageView): void;
   /** Photo mode: a PNG of the next frame at up to twice the display resolution, without any interface. Null if it fails. */
-  capture(): Promise<Blob | null>;
+  capture(): Promise<PhotoCapture | null>;
 }
 
 export function createStage(
@@ -255,7 +260,7 @@ export function createStage(
   let appliedZoom = -1;
   let appliedSize = -1;
   const photoOffset = new THREE.Vector3();
-  let captureRequest: ((blob: Blob | null | PromiseLike<Blob | null>) => void) | null = null;
+  let captureRequest: ((result: PhotoCapture | null) => void) | null = null;
 
   const fill = new THREE.HemisphereLight(0xffffff, 0xcfc4a8, 1.4);
   scene.add(fill);
@@ -506,9 +511,29 @@ export function createStage(
     return blob;
   }
 
+  function framedLandmark(game: GameState): string | undefined {
+    // Credit one loaded, restored landmark near the centre of the composition.
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(photoCamera.projectionMatrix, photoCamera.matrixWorldInverse),
+    );
+    const bounds = new THREE.Box3();
+    let nearest = 6;
+    let landmarkId: string | undefined;
+    for (const region of world.landmarks) {
+      if (!game.restored.has(region.id)) continue;
+      const distance = plateauDistance(region, target.x, target.z);
+      const shrine = shrines.get(region.id);
+      if (distance > nearest || !shrine || shrine.modelReady?.() === false) continue;
+      if (!frustum.intersectsBox(bounds.setFromObject(shrine.group))) continue;
+      nearest = distance;
+      landmarkId = region.landmark!.id;
+    }
+    return landmarkId;
+  }
+
   return {
     capture() {
-      return new Promise<Blob | null>((resolve) => {
+      return new Promise<PhotoCapture | null>((resolve) => {
         captureRequest?.(null); // a newer request replaces one still waiting for a frame
         captureRequest = resolve;
       });
@@ -806,7 +831,8 @@ export function createStage(
       if (captureRequest) {
         const done = captureRequest;
         captureRequest = null;
-        done(snapshot());
+        const landmarkId = photo ? framedLandmark(view.state) : undefined;
+        void snapshot().then(blob => done(blob ? { blob, landmarkId } : null), () => done(null));
       }
       perfInfo({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
       if (waitingForView && arrivalProgress > 0) view.onShrineShimmer?.();

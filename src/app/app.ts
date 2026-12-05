@@ -42,6 +42,7 @@ import {
   recordGetaUse,
   recordLanternUse,
   recordPhoto,
+  recordFujiTrainRide,
   recordSnowshoeUse,
   recordPilgrimsWakeUse,
   nextShrine,
@@ -594,6 +595,11 @@ function startGame(
       parkedTrain = otherStation(trainRide.from);
       pos = railway.stations[parkedTrain].stand;
       facing = Math.atan2(railway.across.x, railway.across.z);
+      const ridden = recordFujiTrainRide(state);
+      if (ridden !== state) {
+        state = ridden;
+        void saveGame(state);
+      }
     }
     if (document.activeElement instanceof HTMLButtonElement && document.activeElement.closest(".fuji-ride")) {
       document.activeElement.blur();
@@ -1122,8 +1128,8 @@ function startGame(
     capture: () => stage.capture(),
     fileStem: () => `wayshrine-${world.seed}`,
     messages: () => messagesFor(settings.get().language).photo,
-    onCaptured: () => {
-      state = recordPhoto(state);
+    onCaptured: (landmarkId) => {
+      state = recordPhoto(state, landmarkId);
       saveGame(state);
     },
     debug,

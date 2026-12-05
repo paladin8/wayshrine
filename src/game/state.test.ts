@@ -17,6 +17,7 @@ import {
   recordClimbUse,
   recordGetaUse,
   recordLanternUse,
+  recordFujiTrainRide,
   recordPhoto,
   recordSnowshoeUse,
   resetGame,
@@ -133,6 +134,22 @@ describe("game state", () => {
     expect(deserialize({ ...serialize(taken), photosTaken: 1.5 }, world).photosTaken).toBe(0);
     expect(resetShrines(taken).photosTaken).toBe(2);
     expect(resetGame(taken).photosTaken).toBe(0);
+  });
+
+  it("saves unique landmark photos and Fuji arrival while older saves default to no progress", () => {
+    const original = newGame(world.seed);
+    const id = landmark(0).landmark!.id;
+    const taken = recordPhoto(recordPhoto(original, id), id);
+    const ridden = recordFujiTrainRide(taken);
+    expect(taken.photosTaken).toBe(2);
+    expect(taken.photographedLandmarks).toEqual([id]);
+    expect(recordFujiTrainRide(ridden)).toBe(ridden);
+    const data = serialize(ridden);
+    const saved = deserialize({ ...data, photographedLandmarks: [id, id, "unknown"] }, world);
+    expect(saved.photographedLandmarks).toEqual([id]);
+    expect(saved.fujiTrainRidden).toBe(true);
+    const { photographedLandmarks: _album, fujiTrainRidden: _ride, ...old } = data;
+    expect(deserialize(old, world)).toMatchObject({ photographedLandmarks: [], fujiTrainRidden: false, photosTaken: 2 });
   });
 
   it("records the first ash sandal step once, survives reload, and defaults old saves to unused", () => {

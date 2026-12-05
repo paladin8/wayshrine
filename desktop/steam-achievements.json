@@ -11,7 +11,9 @@
   "FIRST_ASH_SANDALS": { "name": "Walking on Ash", "description": "Use your ash sandals for the first time." },
   "FIRST_SAILING": { "name": "Beyond the Headlands", "description": "Launch your ship onto the open sea." },
   "FIRST_PHOTO": { "name": "A Moment Kept", "description": "Take your first photo." },
-  "PHOTOS_100": { "name": "One Hundred Famous Views", "description": "Take 100 photos in one journey." },
-  "PILGRIMS_WAKE": { "name": "Pilgrim’s Wake", "description": "Awaken Pilgrim’s Wake by restoring 58 landmarks." },
+  "LANDMARK_ALBUM": { "name": "A Traveller’s Album", "description": "Photograph 10 different restored landmarks in one journey." },
+  "FUJI_TRAIN_RIDE": { "name": "A Window Seat", "description": "Ride the Mount Fuji train to the other station." },
+  "HAIKU_SCENE_RUBBING": { "name": "A Poem in the Landscape", "description": "Collect a rubbing from a haiku with a scene in the landscape." },
+  "PILGRIMS_WAKE": { "name": "Pilgrim’s Wake", "description": "Restore a region with Pilgrim’s Wake for the first time." },
   "ALL_LANDMARKS": { "name": "Journey Complete", "description": "Restore every landmark in one journey." }
 }
