@@ -1,0 +1,12 @@
+"AppBuild"
+{
+    "AppID"       "REPLACE_APP_ID"
+    "Desc"        "Wayshrine Windows and macOS beta"
+    "BuildOutput" "../output"
+    "Preview"     "1"
+    "Depots"
+    {
+        "REPLACE_WINDOWS_DEPOT_ID" "depot_windows.vdf"
+        "REPLACE_MAC_DEPOT_ID"     "depot_macos.vdf"
+    }
+}

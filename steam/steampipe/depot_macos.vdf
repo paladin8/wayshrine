@@ -1,0 +1,13 @@
+"DepotBuild"
+{
+    "DepotID"     "REPLACE_MAC_DEPOT_ID"
+    "ContentRoot" "../content/macos"
+    "FileMapping"
+    {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+    "FileExclusion" ".DS_Store"
+    "FileExclusion" "steam_appid.txt"
+}

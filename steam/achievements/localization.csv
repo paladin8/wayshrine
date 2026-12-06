@@ -1,0 +1,35 @@
+api_name,field,english,japanese
+FIRST_SHRINE,name,A Light in the Meadow,草原に灯る光
+FIRST_SHRINE,description,Restore your first ordinary shrine.,初めて普通の祠をよみがえらせる。
+FIRST_LANDMARK,name,A Place Remembered,よみがえる記憶
+FIRST_LANDMARK,description,Restore your first landmark.,初めて名所をよみがえらせる。
+FIRST_RUBBING,name,Ink and Paper,墨と紙
+FIRST_RUBBING,description,Collect your first rubbing.,初めて拓本を集める。
+RUBBINGS_100,name,Words Worth Keeping,残しておきたい言葉
+RUBBINGS_100,description,Collect 100 rubbings in one journey.,一度の旅で拓本を100枚集める。
+FIRST_VOYAGE,name,Crossing at Dawn,夜明けの渡し
+FIRST_VOYAGE,description,Launch your boat for the first time.,初めて小舟を出す。
+FIRST_SNOWSHOES,name,Fresh Tracks,雪に残る足跡
+FIRST_SNOWSHOES,description,Use your snowshoes for the first time.,初めてかんじきを使う。
+FIRST_CLIMB,name,The Ridge Within Reach,尾根の向こうへ
+FIRST_CLIMB,description,Use your walking sticks for the first time.,初めて金剛杖を使う。
+FIRST_GETA,name,Through the Reeds,葦原を抜けて
+FIRST_GETA,description,Wear your geta for the first time.,初めて下駄を履く。
+FIRST_LANTERN,name,A Light Among the Cedars,杉木立の灯
+FIRST_LANTERN,description,Light your lantern in the dark forest.,暗い森で提灯を灯す。
+FIRST_ASH_SANDALS,name,Walking on Ash,灰の大地を歩く
+FIRST_ASH_SANDALS,description,Use your ash sandals for the first time.,初めて灰よけの草履を使う。
+FIRST_SAILING,name,Beyond the Headlands,岬の向こうへ
+FIRST_SAILING,description,Launch your ship onto the open sea.,船を外海に出す。
+FIRST_PHOTO,name,A Moment Kept,ひとときを写す
+FIRST_PHOTO,description,Take your first photo.,初めて写真を撮る。
+LANDMARK_ALBUM,name,A Traveller’s Album,旅人の写真帳
+LANDMARK_ALBUM,description,Photograph 10 different restored landmarks in one journey.,一度の旅で、よみがえらせた異なる名所を10か所撮影する。
+FUJI_TRAIN_RIDE,name,A Window Seat,窓辺の席
+FUJI_TRAIN_RIDE,description,Ride the Mount Fuji train to the other station.,富士山の鉄道に乗り、反対側の駅に着く。
+HAIKU_SCENE_RUBBING,name,A Poem in the Landscape,風景に宿る一句
+HAIKU_SCENE_RUBBING,description,Collect a rubbing from a haiku with a scene in the landscape.,情景が再現された俳句の拓本を集める。
+PILGRIMS_WAKE,name,Pilgrim’s Wake,巡礼の息吹
+PILGRIMS_WAKE,description,Restore a region with Pilgrim’s Wake for the first time.,巡礼の息吹で初めて土地をよみがえらせる。
+ALL_LANDMARKS,name,Journey Complete,旅の果て
+ALL_LANDMARKS,description,Restore every landmark in one journey.,一度の旅ですべての名所をよみがえらせる。

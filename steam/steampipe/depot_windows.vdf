@@ -1,0 +1,13 @@
+"DepotBuild"
+{
+    "DepotID"     "REPLACE_WINDOWS_DEPOT_ID"
+    "ContentRoot" "../content/windows"
+    "FileMapping"
+    {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+    "FileExclusion" ".DS_Store"
+    "FileExclusion" "steam_appid.txt"
+}

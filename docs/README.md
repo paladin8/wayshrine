@@ -7,7 +7,7 @@
 - [ROADMAP.md](ROADMAP.md): milestones and current status.
 - [visual-polish.md](visual-polish.md): follow-up priorities from the release visual audit.
 - [railway-plan.md](railway-plan.md): the scenic railway at Mount Fuji.
-- [steam.md](steam.md): Steam release setup (Cloud saves, achievements, beta checks).
+- [steam.md](steam.md): Steamworks preparation, SteamPipe uploads, Cloud saves, achievements, and beta checks.
 - [decisions/](decisions/): architecture decision records, one per costly-to-reverse choice.
   - [0001](decisions/0001-stack.md) Three.js, TypeScript, Vite
   - [0002](decisions/0002-seed-plus-discoveries.md) A world is a seed plus discoveries
