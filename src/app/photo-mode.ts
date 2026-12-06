@@ -54,6 +54,11 @@ export interface PhotoModeOptions {
   capture(): Promise<PhotoCapture | null>;
   /** Start of the saved file's name. */
   fileStem(): string;
+  /**
+   * Saves the PNG straight into a folder (the desktop builds) and resolves with that folder's display name.
+   * Without it, the browser downloads the file.
+   */
+  save?(name: string, blob: Blob): Promise<string | null>;
   messages(): Messages["photo"];
   /** A photo was saved: the game counts it. */
   onCaptured(landmarkId: string | undefined): void;
@@ -226,24 +231,31 @@ export function createPhotoMode(container: HTMLElement, options: PhotoModeOption
     wake();
     void options
       .capture()
-      .then((photo) => {
+      .then(async (photo) => {
         if (!photo) {
           say(options.messages().failed);
           return;
         }
         const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
         const stem = options.fileStem().replace(/[^\p{L}\p{N}._-]+/gu, "-");
-        const url = URL.createObjectURL(photo.blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${stem}-${stamp}.png`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        const name = `${stem}-${stamp}.png`;
+        let folder: string | null = null;
+        if (options.save) {
+          folder = await options.save(name, photo.blob);
+        } else {
+          const url = URL.createObjectURL(photo.blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        }
         flash.classList.add("on");
         requestAnimationFrame(() => requestAnimationFrame(() => flash.classList.remove("on")));
-        say(options.messages().saved);
+        const m = options.messages();
+        say(folder ? m.savedIn(folder) : m.saved);
         options.onCaptured(photo.landmarkId);
       })
       .catch(() => say(options.messages().failed))

@@ -22,4 +22,8 @@ contextBridge.exposeInMainWorld("wayshrineDesktop", {
   loadSteamSaves: () => ipcRenderer.invoke("wayshrine:steam-saves"),
   writeSteamSaves: (snapshot) => ipcRenderer.invoke("wayshrine:steam-save", snapshot),
   reportSteamAchievements: (ids) => ipcRenderer.send("wayshrine:steam-achievements", ids),
+  /** Steam's language for this game ("english", "japanese"), or null outside Steam. */
+  steamLanguage: () => ipcRenderer.sendSync("wayshrine:steam-language"),
+  /** Saves a photo-mode PNG into the Pictures folder and resolves with the folder's display name. */
+  savePhoto: (name, data) => ipcRenderer.invoke("wayshrine:save-photo", name, data),
 });

@@ -1,4 +1,5 @@
 import { TRACK_IDS, type TrackId } from "../audio";
+import type { QualityChoice } from "../render";
 import { detectLocale, isLocale, type Locale } from "./i18n";
 
 /** Player preferences that persist across sessions (separate from per-world saves). */
@@ -13,7 +14,20 @@ export interface Settings {
   readonly language: Locale;
   /** Which traveller body the player has. */
   readonly character: CharacterChoice;
+  /** Graphics preset: "auto" detects the device and lowers resolution if it struggles; the rest are fixed. */
+  readonly graphics: QualityChoice;
+  /** Frames per second to hold to; 0 follows the display's refresh rate. */
+  readonly frameRateCap: FrameRateCap;
 }
+
+/** The graphics presets, in the order Options lists them (Auto, Low, Medium, High). */
+export const GRAPHICS_CHOICES: readonly QualityChoice[] = ["auto", "low", "phone", "desktop"];
+const isGraphics = (v: unknown): v is QualityChoice => GRAPHICS_CHOICES.includes(v as QualityChoice);
+
+/** Frame-rate caps offered in Options. 0 means no cap. */
+export const FRAME_RATE_CAPS = [0, 30, 60, 120] as const;
+export type FrameRateCap = (typeof FRAME_RATE_CAPS)[number];
+const isFrameRateCap = (v: unknown): v is FrameRateCap => FRAME_RATE_CAPS.includes(v as FrameRateCap);
 
 export const CHARACTER_CHOICES = ["female", "male"] as const;
 export type CharacterChoice = (typeof CHARACTER_CHOICES)[number];
@@ -30,6 +44,8 @@ export function defaultSettings(preferredLanguages: readonly string[] = []): Set
     showMinimap: true,
     language: detectLocale(preferredLanguages),
     character: "female",
+    graphics: "auto",
+    frameRateCap: 0,
   };
 }
 
@@ -55,6 +71,8 @@ export function parseSettings(raw: unknown, preferredLanguages: readonly string[
     showMinimap: flag(p.showMinimap, d.showMinimap),
     language: isLocale(p.language) ? p.language : d.language,
     character: isCharacter(p.character) ? p.character : d.character,
+    graphics: isGraphics(p.graphics) ? p.graphics : d.graphics,
+    frameRateCap: isFrameRateCap(p.frameRateCap) ? p.frameRateCap : d.frameRateCap,
   };
 }
 

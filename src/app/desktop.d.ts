@@ -12,6 +12,8 @@ declare global {
       loadSteamSaves(): Promise<SteamSaveBootstrap | null>;
       writeSteamSaves(snapshot: string): Promise<boolean>;
       reportSteamAchievements(ids: readonly string[]): void;
+      steamLanguage?(): string | null;
+      savePhoto?(name: string, data: ArrayBuffer): Promise<string | null>;
     };
   }
 }

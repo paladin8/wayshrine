@@ -81,6 +81,8 @@ export interface Messages {
     /** Label of the camera button that opens photo mode. */
     readonly open: string;
     readonly saved: string;
+    /** Desktop builds save into a folder; this names it. */
+    readonly savedIn: (folder: string) => string;
     readonly failed: string;
   };
   readonly promptRestore: string;
@@ -136,6 +138,13 @@ export interface Messages {
     /** The photo mode tab, in the same shape as the controls tab. */
     readonly photoGroups: readonly { readonly title: string; readonly rows: readonly (readonly [string, string])[] }[];
     readonly fullscreen: string;
+    readonly graphics: string;
+    /** Names of the graphics presets: "phone" is the medium tier and "desktop" the high one. */
+    readonly graphicsChoices: Readonly<Record<"auto" | "low" | "phone" | "desktop", string>>;
+    readonly frameRateCap: string;
+    /** The no-cap choice of the frame-rate limit. */
+    readonly frameRateOff: string;
+    readonly fps: (fps: number) => string;
     readonly leaveWithoutSaving: string;
     readonly keepPlaying: string;
     readonly returnToTitle: string;

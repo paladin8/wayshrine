@@ -29,7 +29,7 @@ import type { ChunkSource } from "./chunk-source";
 import { createZoomCut } from "./motion";
 import { createBackdrop } from "./backdrop";
 import {
-  browserTraits, createFrameGovernor, QUALITY_TIERS, renderQuality, startingPixelRatio,
+  browserTraits, createFrameGovernor, governorMinFps, QUALITY_TIERS, renderQuality, startingPixelRatio,
   type QualityChoice, type QualityState, type RenderQuality,
 } from "./quality";
 
@@ -181,10 +181,12 @@ export interface Stage {
   tick(dtSeconds: number): void;
   appendObstaclesNear(x: number, z: number, reach: number, out: Obstacle[]): void;
   railwayReady(): boolean;
-  /** Debug: the current rendering budget. */
+  /** The current rendering budget (shown in the debug panel). */
   quality(): QualityState;
-  /** Debug: force a quality tier, or "auto" to detect it and adapt to the frame rate again. */
+  /** The graphics preset: a quality tier, or "auto" to detect it and adapt to the frame rate again. */
   setQuality(choice: QualityChoice): void;
+  /** The frame-rate cap the game loop holds to (0 for none), so the governor doesn't mistake it for a slow device. */
+  setFrameRateCap(fps: number): void;
   render(dtSeconds: number, view: StageView): void;
   /** Photo mode: a PNG of the next frame at up to twice the display resolution, without any interface. Null if it fails. */
   capture(): Promise<PhotoCapture | null>;
@@ -217,9 +219,10 @@ export function createStage(
   const device = browserTraits();
   let qualityChoice: QualityChoice = "auto";
   let quality: RenderQuality = renderQuality(device);
+  let frameRateCap = 0;
   renderer.setPixelRatio(startingPixelRatio(quality, device));
   const autoGovernor = () =>
-    createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => renderer.setPixelRatio(ratio));
+    createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => renderer.setPixelRatio(ratio), () => governorMinFps(frameRateCap));
   let governor: ReturnType<typeof createFrameGovernor> | null = autoGovernor();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const zoomCut = createZoomCut();
@@ -555,6 +558,10 @@ export function createStage(
         sun.shadow.map = null; // rebuilt at the new size on the next render
       }
       governor = choice === "auto" ? autoGovernor() : null;
+    },
+    setFrameRateCap(fps) {
+      frameRateCap = fps;
+      governor?.reset();
     },
     resize(w, h) {
       heightPixels = h;

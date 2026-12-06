@@ -96,18 +96,19 @@ To build the web version locally, run `VITE_SITE_URL=https://wayshrine.app/ npm 
 
 See [Steam release setup](docs/steam.md) for Steam Cloud and achievements.
 
-Toggle fullscreen in **Options** or with **F11**. **Quit game** is on the title screen and in the in-game settings, and saves your journey.
+Toggle fullscreen in **Options** or with **F11**; the window's size and fullscreen state are remembered. **Options** also sets the graphics preset (Auto, Low, Medium, High) and a frame-rate limit. **Quit game** is on the title screen and in the in-game settings, and saves your journey. Photo mode saves into a `Wayshrine` folder in your Pictures folder.
 
-Run `npm ci`, then `npm run desktop:package` on your platform. The build goes in `release/`. The **Desktop release** workflow also builds both platforms on demand and on `v*` tags.
+Run `npm ci`, then `npm run desktop:package` on your platform, or `npm run desktop:package -- linux` (or `windows`, `mac`) for another one. The build goes in `release/`. The **Desktop release** workflow also builds all three platforms on demand and on `v*` tags.
 
 | Platform | Bundle | Steam launch option |
 | --- | --- | --- |
 | Windows x64 | `Wayshrine-win32-x64/` | `Wayshrine.exe` |
 | macOS (Apple silicon and Intel) | `Wayshrine-darwin-universal/` | `Wayshrine.app` |
+| Linux x64 (including Steam Deck) | `Wayshrine-linux-x64/` | `Wayshrine`, arguments `--no-sandbox` |
 
-Download the workflow's ZIP artifacts, then upload the unpacked contents of each bundle folder to its own [SteamPipe depot](https://partner.steamgames.com/doc/sdk/uploading). Steam installs the whole folder. Progress and preferences are stored in the desktop app's own profile.
+Download the workflow's artifacts (ZIPs for Windows and macOS, a tarball for Linux), then upload the unpacked contents of each bundle folder to its own [SteamPipe depot](https://partner.steamgames.com/doc/sdk/uploading). Steam installs the whole folder. Progress and preferences are stored in the desktop app's own profile.
 
-The macOS workflow produces ad hoc signed builds for testing. To build for release, install a Developer ID Application certificate and create a `notarytool` keychain profile on a Mac. Set `WAYSHRINE_MAC_SIGN_IDENTITY` to that certificate name and `WAYSHRINE_MAC_NOTARY_PROFILE` to the profile name before running `npm run desktop:package -- mac`. See [macOS signing and notarization](https://www.electronforge.io/guides/code-signing/code-signing-macos).
+The macOS workflow produces ad hoc signed builds, and the Steam release ships those without notarization for now. To sign and notarize instead, install a Developer ID Application certificate and create a `notarytool` keychain profile on a Mac. Set `WAYSHRINE_MAC_SIGN_IDENTITY` to that certificate name and `WAYSHRINE_MAC_NOTARY_PROFILE` to the profile name before running `npm run desktop:package -- mac`. See [macOS signing and notarization](https://www.electronforge.io/guides/code-signing/code-signing-macos).
 
 ## License
 

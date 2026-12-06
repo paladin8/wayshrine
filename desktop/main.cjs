@@ -1,10 +1,12 @@
-const { app, BrowserWindow, dialog, net, protocol } = require("electron");
+const { app, BrowserWindow, Menu, dialog, net, protocol, screen } = require("electron");
 const { createReadStream } = require("node:fs");
 const { stat } = require("node:fs/promises");
 const path = require("node:path");
 const { Readable } = require("node:stream");
 const { pathToFileURL } = require("node:url");
+const { savePhoto } = require("./photos.cjs");
 const { enableSteamOverlay, startSteam } = require("./steam.cjs");
+const { MIN_SIZE, createWindowStateFile, placeWindow } = require("./window-state.cjs");
 
 const SCHEME = "app";
 const HOST = "wayshrine";
@@ -71,14 +73,59 @@ function isGameUrl(url) {
   return protocol === `${SCHEME}:` && host === HOST;
 }
 
-function createWindow(steam) {
+/** Where photo mode saves on the desktop: a Wayshrine folder in the system Pictures folder. */
+function photoFolder() {
+  try {
+    return path.join(app.getPath("pictures"), "Wayshrine");
+  } catch {
+    return path.join(app.getPath("userData"), "Photos");
+  }
+}
+
+/** A folder as the player would name it: relative to their home folder when it is inside it. */
+function displayFolder(folder) {
+  const relative = path.relative(app.getPath("home"), folder);
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : folder;
+}
+
+/**
+ * The desktop builds have no menu bar, so the default menu's reload, developer tools and zoom shortcuts are gone.
+ * macOS keeps a minimal menu: its app menu holds Quit (Cmd+Q), and text fields need the Edit menu for copy and paste.
+ */
+function installMenu() {
+  if (process.platform !== "darwin") {
+    Menu.setApplicationMenu(null);
+    return;
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: "appMenu", submenu: [{ role: "about" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] },
+    { role: "editMenu", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
+    { role: "windowMenu", submenu: [{ role: "minimize" }, { role: "togglefullscreen" }] },
+  ]));
+}
+
+function createWindow(steam, windowState) {
+  const saved = windowState.load();
   const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    ...placeWindow(saved, screen.getAllDisplays().map((display) => display.workArea)),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
+    fullscreen: saved.fullscreen,
     backgroundColor: "#18171a",
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.cjs") },
   });
+  if (saved.maximized && !saved.fullscreen) window.maximize();
+  const rememberWindow = () => {
+    if (window.isDestroyed() || window.isMinimized()) return;
+    windowState.save({ bounds: window.getNormalBounds(), maximized: window.isMaximized(), fullscreen: window.isFullScreen() });
+  };
+  let rememberTimer;
+  const rememberSoon = () => {
+    clearTimeout(rememberTimer);
+    rememberTimer = setTimeout(rememberWindow, 500);
+  };
+  for (const name of ["resize", "move", "maximize", "unmaximize"]) window.on(name, rememberSoon);
   const contents = window.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event, destination) => {
@@ -115,8 +162,23 @@ function createWindow(steam) {
   const sendFullscreen = (fullscreen) => {
     if (!contents.isDestroyed()) contents.send("wayshrine:fullscreen-changed", fullscreen);
   };
-  window.on("enter-full-screen", () => sendFullscreen(true));
-  window.on("leave-full-screen", () => sendFullscreen(false));
+  window.on("enter-full-screen", () => {
+    sendFullscreen(true);
+    rememberWindow();
+  });
+  window.on("leave-full-screen", () => {
+    sendFullscreen(false);
+    rememberSoon();
+  });
+  contents.ipc.handle("wayshrine:save-photo", (event, name, data) => {
+    if (!fromGame(event)) return null;
+    const folder = photoFolder();
+    savePhoto(folder, name, data);
+    return displayFolder(folder);
+  });
+  contents.ipc.on("wayshrine:steam-language", (event) => {
+    event.returnValue = fromGame(event) ? steam?.language ?? null : null;
+  });
   contents.on("before-input-event", (event, input) => {
     if (input.key !== "F11" || input.type !== "keyDown") return;
     event.preventDefault();
@@ -188,6 +250,8 @@ function createWindow(steam) {
   app.on("before-quit", beforeQuit);
   window.once("closed", () => app.off("before-quit", beforeQuit));
   window.on("close", (event) => {
+    clearTimeout(rememberTimer);
+    rememberWindow();
     saveBeforeClose(event, false);
     if (!event.defaultPrevented) closing = true;
   });
@@ -203,25 +267,26 @@ if (process.env.SteamAppId) enableSteamOverlay(process.resourcesPath);
 
 void app.whenReady().then(() => {
   protocol.handle(SCHEME, handleGameFiles);
-  const steam = startSteam(app.getPath("userData"), process.resourcesPath, require("./package.json").steamAppId);
+  installMenu();
+  const windowState = createWindowStateFile(app.getPath("userData"));
+  // Steam Auto-Cloud has no XDG config root, so on Linux its override maps to LinuxHome + ".config"; use that path
+  // even when XDG_CONFIG_HOME points elsewhere.
+  const steamSaveRoot = process.platform === "linux" ? path.join(app.getPath("home"), ".config", "Wayshrine") : app.getPath("userData");
+  const steam = startSteam(steamSaveRoot, process.resourcesPath, require("./package.json").steamAppId);
   if (steam && !app.requestSingleInstanceLock()) {
     app.quit();
     return;
   }
   app.on("second-instance", () => {
     const window = BrowserWindow.getAllWindows()[0];
-    if (!window) createWindow(steam);
+    if (!window) createWindow(steam, windowState);
     else {
       if (window.isMinimized()) window.restore();
       window.focus();
     }
   });
-  createWindow(steam);
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(steam);
-  });
+  createWindow(steam, windowState);
 });
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+// A game quits with its window on every platform, macOS included, so Steam sees it exit and syncs saves.
+app.on("window-all-closed", () => app.quit());

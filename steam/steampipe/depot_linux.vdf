@@ -1,0 +1,13 @@
+"DepotBuild"
+{
+    "DepotID"     "REPLACE_LINUX_DEPOT_ID"
+    "ContentRoot" "../content/linux"
+    "FileMapping"
+    {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+    "FileExclusion" ".DS_Store"
+    "FileExclusion" "steam_appid.txt"
+}

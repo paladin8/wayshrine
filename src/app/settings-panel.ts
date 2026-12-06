@@ -1,5 +1,5 @@
 import { LOCALES, LOCALE_NAMES, messagesFor } from "./i18n";
-import { CHARACTER_CHOICES, type SettingsStore } from "./settings";
+import { CHARACTER_CHOICES, FRAME_RATE_CAPS, GRAPHICS_CHOICES, type SettingsStore } from "./settings";
 import { WASHI_FIBRES, setText } from "./style";
 
 export interface SettingsPanel {
@@ -46,6 +46,7 @@ const CSS = `
 .sp-check{display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer;letter-spacing:var(--ts-track)}
 .sp-check input{width:16px;height:16px;accent-color:${RED}}
 .sp-langs{display:flex;gap:8px}
+.sp-sub{margin:12px 0 6px;letter-spacing:var(--ts-track)}
 .sp-lang{all:unset;cursor:pointer;flex:1;text-align:center;padding:7px 10px;border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;font-family:var(--ts-font);letter-spacing:var(--ts-track);font-size:calc(var(--ts-size) - 2px);color:${INK}}
 .sp-lang:hover{background:#d96b5926;color:#a93a2f}
 .sp-lang[aria-pressed=true]{background:${RED};border-color:#a93a2f;color:#fbf4e4}
@@ -159,6 +160,19 @@ export function createSettingsPanel(
   const minimap = checkbox();
   const desktop = window.wayshrineDesktop;
   const fullscreen = desktop ? checkbox() : null;
+  const choiceRow = <T,>(values: readonly T[], pick: (value: T) => void): { label: HTMLElement; buttons: (readonly [T, HTMLButtonElement])[] } => {
+    const label = el("div", "sp-sub", main);
+    const row = el("div", "sp-langs", main);
+    const buttons = values.map((value) => {
+      const b = el("button", "sp-lang", row);
+      b.type = "button";
+      b.addEventListener("click", () => pick(value));
+      return [value, b] as const;
+    });
+    return { label, buttons };
+  };
+  const graphics = choiceRow(GRAPHICS_CHOICES, (choice) => store.update({ graphics: choice }));
+  const frameRate = choiceRow(FRAME_RATE_CAPS, (cap) => store.update({ frameRateCap: cap }));
 
   const characterHeading = el("h3", undefined, main);
   const characters = el("div", "sp-langs", main);
@@ -237,6 +251,16 @@ export function createSettingsPanel(
     setText(displayHeading, t.display);
     setText(minimap.label, t.minimap);
     if (fullscreen) setText(fullscreen.label, t.fullscreen);
+    setText(graphics.label, t.graphics);
+    for (const [choice, b] of graphics.buttons) {
+      setText(b, t.graphicsChoices[choice]);
+      b.setAttribute("aria-pressed", String(choice === s.graphics));
+    }
+    setText(frameRate.label, t.frameRateCap);
+    for (const [cap, b] of frameRate.buttons) {
+      setText(b, cap === 0 ? t.frameRateOff : t.fps(cap));
+      b.setAttribute("aria-pressed", String(cap === s.frameRateCap));
+    }
     setText(characterHeading, t.character);
     for (const [choice, b] of characterButtons) {
       b.textContent = t[choice];

@@ -204,8 +204,18 @@ export function createTitleScreen(container: HTMLElement, { saves, settings, mus
   const root = document.createElement("div");
   root.className = "ts-root";
   // The root gradient stays visible until the live backdrop is ready.
-  let backdrop = createTitleScene(root, { reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, character: settings.get().character });
-  const unsubscribeCharacter = settings.subscribe((s) => backdrop?.setCharacter(s.character));
+  const initial = settings.get();
+  let backdrop = createTitleScene(root, {
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    character: initial.character,
+    graphics: initial.graphics,
+    frameRateCap: initial.frameRateCap,
+  });
+  const unsubscribeCharacter = settings.subscribe((s) => {
+    backdrop?.setCharacter(s.character);
+    backdrop?.setGraphics(s.graphics);
+    backdrop?.setFrameRateCap(s.frameRateCap);
+  });
   const vignette = document.createElement("div");
   vignette.className = "ts-vignette";
   const spinner = document.createElement("div");

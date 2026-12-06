@@ -72,6 +72,14 @@ export function createSteamSaveStorage(
   }, imported };
 }
 
+/**
+ * A language tag for Steam's game language (the API names, such as "japanese"), or null for any language
+ * the game does not offer, so the system language decides instead.
+ */
+export function steamLanguageTag(language: string | null | undefined): string | null {
+  return language === "japanese" ? "ja" : language === "english" ? "en" : null;
+}
+
 export function earnedSteamAchievements(state: GameState, landmarkCount: number, totalLandmarks: number): AchievementId[] {
   const awards: AchievementId[] = [];
   if (state.restored.size > landmarkCount) awards.push("FIRST_SHRINE");

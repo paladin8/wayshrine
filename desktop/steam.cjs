@@ -104,7 +104,13 @@ function startSteam(userData, resources, expectedAppId) {
     const awards = createAchievementReporter(client);
     const retry = setInterval(awards.flush, 30000);
     retry.unref();
-    return { save, awards, enterText: (label, text) => client.utils.showGamepadTextInput(0, 0, label, 64, text) };
+    let language = null;
+    try {
+      language = client.apps.currentGameLanguage();
+    } catch (error) {
+      console.warn("Could not read the Steam game language.", error.message);
+    }
+    return { save, awards, language, enterText: (label, text) => client.utils.showGamepadTextInput(0, 0, label, 64, text) };
   } catch (error) {
     console.warn("Steamworks could not initialize. Using the standalone profile.", error.message);
     return null;

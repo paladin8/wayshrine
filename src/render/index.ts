@@ -2,6 +2,7 @@ export { createStage } from "./stage";
 export { PHOTO_LIMITS } from "./stage";
 export type { PhotoCamera, PhotoCapture, Stage, StageView } from "./stage";
 export type { QualityChoice, QualityState } from "./quality";
+export { createFrameLimiter } from "./quality";
 export { palette } from "./palette";
 export { CHARACTER_VARIANTS } from "./character";
 export type { CharacterVariant, GearId } from "./character";

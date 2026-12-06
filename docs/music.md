@@ -41,17 +41,17 @@ The **music button** at the top right (two eighth notes and a number) cycles the
 
 ## Boat prototype
 
-The score stays on **Homeward Breeze** after earning the boat. At the first boarding the background crossfades to **Waves Beyond the Headlands** over 5 s as the skiff pushes off; there is no cue or duck (the earlier *Crossing at Dawn* cue was dropped, its file is unused). The second theme persists in the save once the launch finishes. Click **…** in the debug box to open **Gear acquisition**. Choosing a preview closes the dialog before it starts.
+The score stays on **Homeward Breeze** after earning the boat. At the first boarding the background crossfades to **Waves Beyond the Headlands** over 5 s as the skiff pushes off; there is no cue or duck (the earlier *Crossing at Dawn* cue was dropped and its file removed). The second theme persists in the save once the launch finishes. Click **…** in the debug box to open **Gear acquisition**. Choosing a preview closes the dialog before it starts.
 
 ## First snowshoe use
 
-The first moving step on snow after earning snowshoes starts the strap-on moment and crossfades the background from the sea theme to **Snowline Walk** over 5 s, with no cue or duck (*Trail Through Fresh Snow* was dropped, its file is unused). The first step is saved immediately, and Snowline remains the background theme on reload or after leaving snow.
+The first moving step on snow after earning snowshoes starts the strap-on moment and crossfades the background from the sea theme to **Snowline Walk** over 5 s, with no cue or duck (*Trail Through Fresh Snow* was dropped and its file removed). The first step is saved immediately, and Snowline remains the background theme on reload or after leaving snow.
 
 In **Gear acquisition**, **Preview snowshoe use** plays the strap-on moment and the crossfade without updating the save, fading back to the sea theme first if the save is already further along. Choose **Snowline** in the music selector to keep auditioning the background track.
 
 ## First climb
 
-The first moving step onto a mountain after earning the walking sticks crossfades the background from **Snowline Walk** to **Ridgewalk in E Major** over 5 s, with no cue or duck (*Ridge Within Reach* was dropped, its file is unused). The first climb is saved immediately and Ridgewalk remains the background on reload.
+The first moving step onto a mountain after earning the walking sticks crossfades the background from **Snowline Walk** to **Ridgewalk in E Major** over 5 s, with no cue or duck (*Ridge Within Reach* was dropped and its file removed). The first climb is saved immediately and Ridgewalk remains the background on reload.
 
 In **Gear acquisition**, **Preview climbing use** plays the moment from the snow theme (fading back to it first if the save is already on Ridgewalk) without updating the save.
 
@@ -67,7 +67,7 @@ The first moving step into dark forest after earning the lantern starts the ligh
 
 ## First ash sandals use
 
-The first moving step onto volcanic ground after earning ash sandals crouches the traveller to bind them on, then kicks up a small puff of ash as she steps off, and crossfades the background from **Lantern Trail** to **Basalt Crossing** over 5 s. There is no cue. The first step is saved immediately and Basalt Crossing remains the background on reload. The track is `basalt-crossing` (`public/audio/music/basalt-crossing.mp3`, supplied by the project owner, three minutes, about -18.6 LUFS, so it carries a track gain of 1.25 like Lantern Trail). Shrine restorations on this theme play `basalt-restoration` instead of the winter swell, and volcanic ground uses the mountain footstep loop.
+The first moving step onto volcanic ground after earning ash sandals crouches the traveller to bind them on, then kicks up a small puff of ash as she steps off, and crossfades the background from **Lantern Trail** to **Basalt Crossing** over 5 s. There is no cue. The first step is saved immediately and Basalt Crossing remains the background on reload. The track is `basalt-crossing` (`public/audio/music/basalt-crossing.mp3`, supplied by the project owner, three minutes, about -18.6 LUFS). Shrine restorations on this theme play `basalt-restoration` instead of the winter swell, and volcanic ground uses the mountain footstep loop.
 
 The unlock reveal reads "Ash sandals unlocked" (English and Japanese). In **Gear acquisition**, **Preview ash sandals unlock** and **Preview ash sandals use** play the reveal and the bind-on moment without updating the save, fading back to the lantern theme first if the save is already on the basalt one.
 
@@ -97,22 +97,25 @@ The star map plays **Starbound Farewell** once after the last landmark’s resto
 ## Assets
 Files live in `public/audio/music/` and are served as `/audio/music/<name>.mp3`. Use lowercase kebab-case names that match the track id.
 
+**Provenance.** Every music track below was made by the project owner with ElevenLabs Music on the ElevenLabs **Creator** plan, which permits commercial use. Keep a copy of the plan terms in force when each track was generated. The sound effects and footstep loops in `public/audio/cues/` were also made with ElevenLabs. All of this is disclosed as pre-generated AI content in the Steam Content Survey (`steam/content-survey.md`).
+
 | Track id | File | Notes |
 | --- | --- | --- |
-| `homeward-breeze` | `homeward-breeze.mp3` | Pastoral background track made by the project owner with ElevenLabs Music (the project owner's plan allows commercial use; see the Project doc `music-generation-plan`). 3:00, 192 kbps stereo MP3, about -15 LUFS integrated, true peak -1.1 dBFS. Starts with about 1.5 s near-silence and ends on a roughly 6 s fade-out. Used before the first voyage. |
-| `waves-beyond-the-headlands` | `waves-beyond-the-headlands.mp3` | Supplied by the project owner. Three minutes, stereo MP3. Plays after the first departure. |
-| `snowline-walk` | `snowline-walk.mp3` | Supplied by the project owner. Three minutes, stereo MP3. Becomes the background after the first use of snowshoes. |
-| `ridgewalk` | `ridgewalk.mp3` | Supplied by the project owner (`Ridgewalk_In_E_Major`). Three minutes, stereo MP3, about -16.2 LUFS. Becomes the background after the first climb. |
-| `marshwalk` | `marshwalk.mp3` | Supplied by the project owner (`Still_Water_Reeds`). Three minutes, stereo MP3, about -16.7 LUFS. Becomes the background after the first geta step. |
-| `lantern-trail` | `lantern-trail.mp3` | Dark forest background supplied by the project owner (`Pale_Shafts_in_the_Trees_2026-11-25T022808`). Three minutes, stereo MP3. Plays after the first lantern use. |
-| `open-sea` | `open-sea.mp3` | Supplied by the project owner (`Beyond_The_Headland`). Three minutes, stereo MP3, about -12 LUFS, so it plays at gain 0.65 to sit level with the others. Becomes the background after the first sailing. |
-| `road-through-sunlit-fields` | `road-through-sunlit-fields.mp3` | Supplied by the project owner (`Road_Through_Sunlit_Fields`). Three minutes, stereo MP3. Final background after Pilgrim’s Wake. |
-| `starbound-farewell` | `starbound-farewell.mp3` | Supplied by the project owner. 30 s, stereo MP3. Plays once on the final star map. |
-| `mountain-line-morning` | `mountain-line-morning.mp3` | Supplied by the project owner. About 33 s, stereo MP3, including a reprise of the opening phrase. Plays once when the Mount Fuji train window opens. The train sounds continue after the piece ends, and exploration music returns after arrival or a skip. |
+| `homeward-breeze` | `homeward-breeze.mp3` | Pastoral background track. 3:00, 192 kbps stereo MP3, about -15 LUFS integrated, true peak -1.1 dBFS. Starts with about 1.5 s near-silence and ends on a roughly 6 s fade-out. Used before the first voyage. |
+| `waves-beyond-the-headlands` | `waves-beyond-the-headlands.mp3` | Three minutes, stereo MP3. Plays after the first departure. |
+| `snowline-walk` | `snowline-walk.mp3` | Three minutes, stereo MP3. Becomes the background after the first use of snowshoes. |
+| `ridgewalk` | `ridgewalk.mp3` | `Ridgewalk_In_E_Major`. Three minutes, stereo MP3, about -16.2 LUFS. Becomes the background after the first climb. |
+| `marshwalk` | `marshwalk.mp3` | `Still_Water_Reeds`. Three minutes, stereo MP3, about -16.7 LUFS. Becomes the background after the first geta step. |
+| `lantern-trail` | `lantern-trail.mp3` | Dark forest background (`Pale_Shafts_in_the_Trees_2026-11-25T022808`). Three minutes, stereo MP3. Plays after the first lantern use. |
+| `basalt-crossing` | `basalt-crossing.mp3` | Three minutes, stereo MP3, about -18.6 LUFS. Becomes the background after the first ash sandals step. |
+| `open-sea` | `open-sea.mp3` | `Beyond_The_Headland`. Three minutes, stereo MP3, about -12 LUFS, so it plays at gain 0.7 to sit level with the others. Becomes the background after the first sailing. |
+| `road-through-sunlit-fields` | `road-through-sunlit-fields.mp3` | `Road_Through_Sunlit_Fields`. Three minutes, stereo MP3. Final background after Pilgrim’s Wake. |
+| `starbound-farewell` | `starbound-farewell.mp3` | 30 s, stereo MP3. Plays once on the final star map. |
+| `mountain-line-morning` | `mountain-line-morning.mp3` | About 33 s, stereo MP3, including a reprise of the opening phrase. Plays once when the Mount Fuji train window opens. The train sounds continue after the piece ends, and exploration music returns after arrival or a skip. |
 
 The Fuji train uses `public/audio/cues/rail-roll.wav`, a 48 s rolling sound made from the project owner’s 10 s `calm_train_ride_#4-1796364637205.mp3`. Excerpts from the steady part of the recording overlap at varied intervals, with gentle level smoothing across the joins. The clip covers the 42 s run without a repeat at normal speed and can still loop if playback outlasts the recording.
 
-Record the origin and licence of each track here when it is added.
+Record the origin, tool and plan of each track here when it is added.
 
 ## Adding a track
 1. Put the file in `public/audio/music/`.

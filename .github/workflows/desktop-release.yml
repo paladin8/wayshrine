@@ -19,9 +19,15 @@ jobs:
           - target: windows
             runner: windows-2025
             bundle: Wayshrine-win32-x64
+            archive: zip
           - target: mac
             runner: macos-15
             bundle: Wayshrine-darwin-universal
+            archive: zip
+          - target: linux
+            runner: ubuntu-24.04
+            bundle: Wayshrine-linux-x64
+            archive: tar.gz
     env:
       # The packager downloads the runtime for the requested build architecture.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -45,8 +51,12 @@ jobs:
       - name: Archive macOS bundle
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent "release/$BUNDLE" "release/$BUNDLE.zip"
+      # A tarball keeps the executable bits and symlinks that the Linux bundle needs.
+      - name: Archive Linux bundle
+        if: runner.os == 'Linux'
+        run: tar -C release -czf "release/$BUNDLE.tar.gz" "$BUNDLE"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.bundle }}
-          path: release/${{ matrix.bundle }}.zip
+          path: release/${{ matrix.bundle }}.${{ matrix.archive }}
           if-no-files-found: error

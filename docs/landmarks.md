@@ -4,7 +4,7 @@ Landmarks are hand-crafted places emblematic of Japan, one per special region, b
 
 Sixty-six are planned, in nine **acts**. An act is a band: its landmarks sit in a ring farther from the start than the act before, on a bearing that is rotated per seed, so the world grows outward in a spiral rather than along a chain. Geography is loose: an act's biome is the main constraint, and real-world location only decides order within it.
 
-Status: all 66 are in the code, with their biomes and the abilities they unlock ([ADR 0007](decisions/0007-later-biomes-and-abilities.md)). Models exist for all sixty-six; props and gear visuals for the later biomes are still placeholders.
+Status: all 66 are in the code, with their biomes and the abilities they unlock ([ADR 0007](decisions/0007-later-biomes-and-abilities.md)). Every one has its crafted model, and the later biomes have their own scenery, props and gear visuals.
 
 ## Models
 
@@ -19,7 +19,7 @@ A landmark's model is `public/models/landmarks/<id>.glb` (binary glTF, Y up, one
 - **No coplanar overlaps.** Two surfaces of different materials in the same plane flicker (z-fighting), e.g. a lit screen overlapping a door, a post top flush with the boards it holds. Pull one back 1-3 cm. Check after building: `Blender -b --factory-startup --python content/landmarks/zfight_check.py -- <id>` (no ids: every model) lists visible overlaps and exits 1 if any.
 - Without a sidecar, the landmark gets a flat plateau and one solid disc.
 
-Done: fushimi-inari, kinkaku-ji, todai-ji-daibutsu, itsukushima-torii, himeji-castle, kiyomizu-dera, meoto-iwa, enoshima-lighthouse, horyu-ji, hirosaki-castle, shirakawa-go, matsumoto-castle, zao-juhyo, kenroku-en, mount-fuji, nikko-toshogu, kegon-falls, kappa-bashi, tateyama-kurobe, koyasan-okunoin, yoshino-yama, kushiro-shitsugen, oze, yanagawa, kurashiki-bikan, byodo-in, senso-ji, kamakura-daibutsu, tokyo-tower, osaka-castle, jomon-sugi, shiratani-unsuikyo, arashiyama, nachi-falls, meiji-jingu, ise-jingu, izumo-taisha, takachiho, iya-kazurabashi, ginkaku-ji, ryoan-ji, sakurajima, mount-aso, beppu-hells, owakudani, kumamoto-castle, dazaifu, dogo-onsen, kintaikyo, gunkanjima, naruto, shuri-castle, taketomi, matsushima, amanohashidate, tottori-dunes, shiretoko, otaru-canal, goryokaku, blue-pond, furano, ouchi-juku, ginzan-onsen, chuson-ji, yamadera, snow-monkeys. Everything else uses the placeholder.
+Done: fushimi-inari, kinkaku-ji, todai-ji-daibutsu, itsukushima-torii, himeji-castle, kiyomizu-dera, meoto-iwa, enoshima-lighthouse, horyu-ji, hirosaki-castle, shirakawa-go, matsumoto-castle, zao-juhyo, kenroku-en, mount-fuji, nikko-toshogu, kegon-falls, kappa-bashi, tateyama-kurobe, koyasan-okunoin, yoshino-yama, kushiro-shitsugen, oze, yanagawa, kurashiki-bikan, byodo-in, senso-ji, kamakura-daibutsu, tokyo-tower, osaka-castle, jomon-sugi, shiratani-unsuikyo, arashiyama, nachi-falls, meiji-jingu, ise-jingu, izumo-taisha, takachiho, iya-kazurabashi, ginkaku-ji, ryoan-ji, sakurajima, mount-aso, beppu-hells, owakudani, kumamoto-castle, dazaifu, dogo-onsen, kintaikyo, gunkanjima, naruto, shuri-castle, taketomi, matsushima, amanohashidate, tottori-dunes, shiretoko, otaru-canal, goryokaku, blue-pond, furano, ouchi-juku, ginzan-onsen, chuson-ji, yamadera, snow-monkeys. All sixty-six are done. The plain placeholder in `render/landmark-mesh.ts` only shows while a model is loading, or if its file fails to load.
 
 ## Abilities
 
@@ -136,8 +136,7 @@ Left out on purpose:
 
 ## Open questions
 
-- The later biomes (marsh, dark forest, volcanic ground, open sea, dunes) and their abilities exist in the code with placeholder looks: a palette colour, a height profile and existing props. Each still needs its own props and mood (reeds and still water for marsh, a darker light and a lantern glow for forest, steam and ash for volcanic ground, waves for the sea), and each ability needs a visual on the player (geta, lantern, ash sandals, ship).
-- The names are in `src/app/i18n/` (`landmarkNames`, English and Japanese, all 66, from the table above; used as the images' alt text). On screen they are the pre-rendered brush images in `public/images/landmark-names/` (made by `scripts/landmark-names.py`): the vertical Japanese name starts fading in 1.7 s before the restoration wave ends. In English, the translation appears below it. The names stay visible through the 3.5 s pause and fade out as the camera returns. A line of text for each landmark is still to do.
+- The names are in `src/app/i18n/` (`landmarkNames`, English and Japanese, all 66, from the table above; used as the images' alt text). On screen they are the pre-rendered brush images in `public/images/landmark-names/` (made by `scripts/landmark-names.py`): the vertical Japanese name starts fading in 1.7 s before the restoration wave ends. In English, the translation appears below it. The names stay visible through the 3.5 s pause and fade out as the camera returns.
 - Haiku are linked to the landmark they are about by `landmark` in `content/haiku-scenery.json` (nine so far, from Bashō; the poems are in `content/source/landmark-haiku.json`). The link reaches the text index and `planMonuments` pins the poem's monument in that landmark's region (clear of the footprint, counting towards the region's two stones), whatever the region's biome. Only a haiku's `landmark` tag decides this; its `biome` tag is then ignored.
 
 ## The travel notebook

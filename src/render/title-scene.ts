@@ -4,7 +4,10 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { HOKORA_SETBACK } from "../world";
 import { buildCharacter, type Character, type CharacterVariant } from "./character";
 import { buildHokora } from "./shrine-mesh";
-import { browserTraits, createFrameGovernor, renderQuality, startingPixelRatio } from "./quality";
+import {
+  browserTraits, createFrameGovernor, createFrameLimiter, governorMinFps, QUALITY_TIERS, renderQuality, startingPixelRatio,
+  type QualityChoice, type RenderQuality,
+} from "./quality";
 
 /**
  * The title screen's backdrop: the Blender scene in public/models/title/title.glb (made by content/title/title.py),
@@ -18,6 +21,10 @@ export interface TitleScene {
   readonly ready: Promise<boolean>;
   /** Swaps the resting traveller's body (the player's setting) without reloading the scene. */
   setCharacter(variant: CharacterVariant): void;
+  /** Applies a graphics preset from Options. */
+  setGraphics(choice: QualityChoice): void;
+  /** Applies a frame-rate cap from Options (0 for none). */
+  setFrameRateCap(fps: number): void;
   destroy(): void;
 }
 
@@ -26,6 +33,10 @@ export interface TitleSceneOptions {
   readonly reducedMotion: boolean;
   /** Which traveller sits by the shrine. */
   readonly character: CharacterVariant;
+  /** The graphics preset from Options. */
+  readonly graphics: QualityChoice;
+  /** Frame-rate cap from Options; 0 for none. */
+  readonly frameRateCap: number;
 }
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/title/title.glb`;
@@ -50,7 +61,7 @@ const LANTERNS: ReadonlyArray<readonly [number, number, number]> = [
 ];
 const PETALS = 70;
 
-export function createTitleScene(container: HTMLElement, { reducedMotion, character }: TitleSceneOptions): TitleScene | null {
+export function createTitleScene(container: HTMLElement, { reducedMotion, character, graphics, frameRateCap }: TitleSceneOptions): TitleScene | null {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
@@ -58,7 +69,11 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
     return null;
   }
   const device = browserTraits();
-  const quality = renderQuality(device);
+  const tierFor = (choice: QualityChoice): RenderQuality => (choice === "auto" ? renderQuality(device) : QUALITY_TIERS[choice]);
+  let graphicsChoice = graphics;
+  let quality = tierFor(graphicsChoice);
+  let cap = frameRateCap;
+  const limiter = createFrameLimiter(cap);
   renderer.setPixelRatio(startingPixelRatio(quality, device));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -560,12 +575,17 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
   };
 
   // The lake reflection's target follows the pixel ratio, so a step down re-sizes everything.
-  const governor = createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => {
+  const autoGovernor = () => createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => {
     renderer.setPixelRatio(ratio);
     resize();
-  });
+  }, () => governorMinFps(cap));
+  let governor = graphicsChoice === "auto" ? autoGovernor() : null;
   const frame = (now: number): void => {
-    governor.frame(now);
+    if (!limiter.ready(now)) {
+      if (!reducedMotion && !destroyed) raf = requestAnimationFrame(frame);
+      return;
+    }
+    governor?.frame(now);
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     if (!reducedMotion) {
@@ -596,6 +616,25 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
       if (next === variant) return;
       variant = next;
       seatTraveller();
+    },
+    setGraphics(choice) {
+      if (choice === graphicsChoice) return;
+      graphicsChoice = choice;
+      quality = tierFor(choice);
+      renderer.setPixelRatio(startingPixelRatio(quality, device));
+      if (key.shadow.mapSize.x !== quality.shadowMapSize) {
+        key.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+        key.shadow.map?.dispose();
+        key.shadow.map = null;
+      }
+      governor = choice === "auto" ? autoGovernor() : null;
+      resize();
+      if (reducedMotion && loaded) draw(clock);
+    },
+    setFrameRateCap(fps) {
+      cap = fps;
+      limiter.setCap(fps);
+      governor?.reset();
     },
     destroy() {
       destroyed = true;

@@ -28,13 +28,14 @@
 - **Performance:** chunk meshes are built in Web Workers, restoration vitality is evaluated on the GPU from a per-region table, and `?perf` exposes a frame-time probe. See ARCHITECTURE.
 - **Crash overlay:** an uncaught error or a lost WebGL context shows a Reload prompt instead of a frozen canvas (`app/crash-overlay.ts`).
 - **Footsteps:** loops for meadow, snow, marsh, mountain, water and Ginzan's stream.
-- **Desktop and Steam:** Electron builds for Windows and macOS, fullscreen and Quit, Steam Cloud saves and achievements. See [steam.md](steam.md).
+- **Desktop and Steam:** Electron builds for Windows, macOS and Linux (including Steam Deck), fullscreen and Quit, Steam Cloud saves and achievements. No menu bar, the window quits the game on every platform, window size and fullscreen are remembered, photos save straight into Pictures/Wayshrine, and the first-run language follows Steam's. See [steam.md](steam.md).
+- **Graphics options:** Options sets a graphics preset (Auto, Low, Medium, High; Auto detects the device and lowers resolution while the frame rate stays low) and a frame-rate limit (off, 30, 60 or 120 fps). The cap skips animation frames, and the Auto governor judges against the cap rather than its usual 40 fps floor.
 - **Vertical slice:** streamed tile terrain per biome, WASD player gated by capabilities, shrines that go from dead to alive (animated vitality), HUD, localStorage saves, `?debug` hooks.
 
 - **Photo mode (v1, trying it out):** P opens a free perspective camera around the traveller with the interface hidden: drag to orbit and tilt (down to eye level), scroll to zoom, right-drag or WASD to move the pivot (Shift is faster), Q/E change the lens (10 to 75 degrees; it opens from the isometric view, then glides to a low, wide starting view; R returns to that), H hides the traveller, Enter saves a PNG at up to twice the display resolution. Haze hides where the streamed ground ends. Past the haze, a decorative backdrop (`render/backdrop.ts`) draws a blue sky, a low sun and drifting faceted clouds; the real light is unchanged, so shadows do not follow the backdrop sun. The backs of landmarks have not been audited. See `src/app/photo-mode.ts` and `PhotoCamera` in `render/stage.ts`.
 
 ## Next
-0. Landmarks: screen-edge glow for revealed landmarks, skyline peek for tall landmarks, real looks, props and player visuals for the later biomes and abilities (placeholders now), more landmark models.
+0. Landmarks: screen-edge glow for revealed landmarks, skyline peek for tall landmarks, more landmark models.
 1. Refine biome edge shapes.
 2. Advanced-civilisation layer: ruins and structures that appear in restored regions and change generation (see DESIGN).
 3. Tile placing: decide whether it earns a place.
@@ -50,10 +51,10 @@
    - Open design question: whether bridges only decorate water that is already crossable or can open new routes. Anything that changes reachability must keep the no-soft-lock property tests passing, and probably needs an ADR.
 9. **Biome shrines.** Add regional variants of the existing gates and shelters.
 
-10. **Release polish.** Key rebinding, a text-size option and graphics quality settings; pinch zoom on the touch map; a notice when a save is open in two tabs.
+10. **Release polish.** Key rebinding and a text-size option; pinch zoom on the touch map; a notice when a save is open in two tabs.
 
 ## Known gaps
 - Web saves live in the browser's local storage (the game asks the browser not to evict them). There is no export or import; desktop builds sync through Steam Cloud.
 - Controller and touch are new and only tested in a browser with a simulated pad; try a real controller, a Steam Deck and a phone.
-- The traveller is a simple jointed model, and props and gear visuals for the later biomes are placeholders.
+- The traveller is a simple jointed model (see Next, Player).
 - No ambient sound; the world has music and footsteps only.

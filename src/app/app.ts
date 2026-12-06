@@ -67,7 +67,7 @@ import {
   type SaveData,
 } from "../game";
 import { COMPLETION_TRACK, createCuePlayer, createMusic, FINAL_MUSIC, FUJI_RIDE_TRACK, MUSIC_SETS, musicSetFor, nextTheme, unlockedThemes, type CueId, type Music, type MusicSet, type TrackId, type Transition } from "../audio";
-import { createChunkSource, createStage, perfBegin, perfMark, perfEnd } from "../render";
+import { createChunkSource, createFrameLimiter, createStage, perfBegin, perfMark, perfEnd } from "../render";
 import { monumentSpecs } from "../content";
 import { CAPABILITY_THRESHOLDS, PILGRIMS_WAKE_STARS, capabilitiesForCount, createObstacles, createTerrain, createWorld, fujiRailway, ginzanStream, ginzanWarmth, planMonuments, railPoint, standPoint, type Biome, type Capability, type Obstacles, type Point, type Region, type World } from "../world";
 import { createDebugPanel } from "./debug";
@@ -86,8 +86,8 @@ import { createPhotoMode } from "./photo-mode";
 import { projectStarMap } from "./star-map";
 import { createRailwayView } from "./railway-view";
 import { browserStorage, createSaveStore, withJourneyLock, type SaveSlot, type SaveStore } from "./saves";
-import { createSettingsStore, type SettingsStore } from "./settings";
-import { createSteamSaveStorage, earnedSteamAchievements } from "./steam";
+import { createSettingsStore, type Settings, type SettingsStore } from "./settings";
+import { createSteamSaveStorage, earnedSteamAchievements, steamLanguageTag } from "./steam";
 import { createTitleScreen } from "./title-screen";
 import { createSettingsPanel } from "./settings-panel";
 
@@ -233,9 +233,11 @@ const PLAYTIME_SAVE_MS = 10_000;
  * (the same seed always builds the same world).
  */
 export async function startApp(container: HTMLElement): Promise<void> {
-  const settings = createSettingsStore(undefined, navigator.languages);
-  installCrashOverlay(container, () => settings.get().language);
   const desktop = window.wayshrineDesktop;
+  // Steam's language for the game picks the first-run language; a language chosen in Options always wins.
+  const steamLanguage = steamLanguageTag(desktop?.steamLanguage?.());
+  const settings = createSettingsStore(undefined, steamLanguage ? [steamLanguage, ...navigator.languages] : navigator.languages);
+  installCrashOverlay(container, () => settings.get().language);
   const showNotice = createSaveNotice(container, settings);
   let steamUnavailable = false;
   const notify = (notice?: SaveNotice): void => showNotice(notice ?? (steamUnavailable ? "cloud" : undefined));
@@ -1127,6 +1129,7 @@ function startGame(
     toggleMute: () => settings.update({ muted: !settings.get().muted }),
     capture: () => stage.capture(),
     fileStem: () => `wayshrine-${world.seed}`,
+    save: desktop?.savePhoto && (async (name, blob) => desktop.savePhoto!(name, await blob.arrayBuffer())),
     messages: () => messagesFor(settings.get().language).photo,
     onCaptured: (landmarkId) => {
       state = recordPhoto(state, landmarkId);
@@ -1156,8 +1159,27 @@ function startGame(
     saveCheckpoint(true);
   });
 
+  // Graphics preset and frame-rate cap from Options. The game loop skips animation frames to hold the cap.
+  const frameLimiter = createFrameLimiter();
+  let appliedGraphics: Settings["graphics"] | null = null;
+  let appliedCap: number | null = null;
+  const applyGraphics = (s: Settings): void => {
+    if (s.graphics !== appliedGraphics) stage.setQuality((appliedGraphics = s.graphics));
+    if (s.frameRateCap !== appliedCap) {
+      appliedCap = s.frameRateCap;
+      stage.setFrameRateCap(s.frameRateCap);
+      frameLimiter.setCap(s.frameRateCap);
+    }
+  };
+  applyGraphics(settings.get());
+  settings.subscribe(applyGraphics);
+
   let last = performance.now();
   const frame = (now: number): void => {
+    if (!frameLimiter.ready(now)) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const perfDt = perfBegin(now);
     const perfT0 = performance.now();
     const dt = fixedDt ?? Math.min(0.05, (now - last) / 1000);

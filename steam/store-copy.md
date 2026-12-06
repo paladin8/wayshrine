@@ -4,7 +4,7 @@
 
 ### Short description
 
-You arrive in a desolate land, with shrines left behind containing a mysterious energy. Explore the world to bring it back life, encountering famous Japanese landmarks along the way. Take your time with this cozy game, and follow the road from meadow paths to snowy passes and the open sea.
+You arrive in a desolate land, with shrines left behind containing a mysterious energy. Explore the world to bring it back to life, encountering famous Japanese landmarks along the way. Take your time with this cozy game, and follow the road from meadow paths to snowy passes and the open sea.
 
 ### About this game
 

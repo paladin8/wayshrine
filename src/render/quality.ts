@@ -74,10 +74,24 @@ const SLOW_WINDOWS = 2;
 const STEP = 0.25;
 
 /**
- * Watches frame times and lowers the pixel ratio, one step at a time, while the average frame rate
- * stays below `MIN_FPS` for `SLOW_WINDOWS` windows in a row. It never raises it again, so the picture can't flicker between two sizes.
+ * The frame rate below which the governor counts a window as slow. A cap holds the frame rate down on purpose,
+ * so under a cap only falling clearly short of it counts.
  */
-export function createFrameGovernor(start: number, floor: number, apply: (pixelRatio: number) => void) {
+export function governorMinFps(cap: number): number {
+  return cap > 0 ? Math.min(MIN_FPS, cap * 0.85) : MIN_FPS;
+}
+
+/**
+ * Watches frame times and lowers the pixel ratio, one step at a time, while the average frame rate
+ * stays below `minFps()` (normally `MIN_FPS`) for `SLOW_WINDOWS` windows in a row. It never raises it again, so the
+ * picture can't flicker between two sizes.
+ */
+export function createFrameGovernor(
+  start: number,
+  floor: number,
+  apply: (pixelRatio: number) => void,
+  minFps: () => number = () => MIN_FPS,
+) {
   let current = start;
   let startedAt = 0;
   let slow = 0;
@@ -101,7 +115,7 @@ export function createFrameGovernor(start: number, floor: number, apply: (pixelR
       busy += dt;
       if (now - windowStart < WINDOW_MS) return;
       const fps = (frames * 1000) / busy;
-      slow = frames > 0 && fps < MIN_FPS ? slow + 1 : 0;
+      slow = frames > 0 && fps < minFps() ? slow + 1 : 0;
       if (slow >= SLOW_WINDOWS) {
         slow = 0;
         current = Math.max(floor, Math.round((current - STEP) * 100) / 100);
@@ -119,5 +133,31 @@ export function createFrameGovernor(start: number, floor: number, apply: (pixelR
       busy = 0;
     },
     pixelRatio: (): number => current,
+  };
+}
+
+/** Slack for animation-frame timestamps, which jitter by a millisecond or so around the display's interval. */
+const LIMITER_SLACK_MS = 2;
+
+/**
+ * Holds drawing to a frame-rate cap by skipping animation frames. With no cap (0) every frame is drawn, so the
+ * display's refresh rate decides.
+ */
+export function createFrameLimiter(cap = 0) {
+  let next = 0;
+  return {
+    setCap(fps: number): void {
+      cap = fps > 0 ? fps : 0;
+      next = 0;
+    },
+    /** Whether to draw on the animation frame stamped `now` (ms). */
+    ready(now: number): boolean {
+      if (cap <= 0) return true;
+      const interval = 1000 / cap;
+      if (next !== 0 && now < next - LIMITER_SLACK_MS) return false;
+      // Keep to the schedule when on time; after a stall (a hidden tab, a long frame) start it again from now.
+      next = next !== 0 && now - next < interval ? next + interval : now + interval;
+      return true;
+    },
   };
 }

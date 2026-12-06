@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFrameGovernor, renderQuality, startingPixelRatio, type DeviceTraits } from "./quality";
+import { createFrameGovernor, createFrameLimiter, governorMinFps, renderQuality, startingPixelRatio, type DeviceTraits } from "./quality";
 
 const desktop: DeviceTraits = { devicePixelRatio: 2, coarsePointer: false, cores: 8, memoryGb: 8 };
 const phone: DeviceTraits = { devicePixelRatio: 3, coarsePointer: true, cores: 8, memoryGb: 8 };
@@ -59,5 +59,49 @@ describe("createFrameGovernor", () => {
       g.frame(t);
     }
     expect(applied).toEqual([]);
+  });
+});
+
+describe("frame-rate cap", () => {
+  /** Frames drawn in `seconds` on a display refreshing at `hz` (with a little timestamp jitter) under `cap`. */
+  const drawn = (hz: number, cap: number, seconds = 10): number => {
+    const limiter = createFrameLimiter(cap);
+    let count = 0;
+    for (let i = 0; i < hz * seconds; i++) {
+      const jitter = ((i * 7919) % 11) / 10 - 0.5;
+      if (limiter.ready(1000 + (i * 1000) / hz + jitter)) count++;
+    }
+    return count / seconds;
+  };
+
+  it("draws every frame without a cap", () => {
+    expect(drawn(144, 0)).toBe(144);
+  });
+
+  it("holds high-refresh displays close to the cap", () => {
+    for (const [hz, cap] of [[144, 60], [240, 120], [120, 30], [165, 60]] as const) {
+      expect(drawn(hz, cap)).toBeGreaterThan(cap * 0.93);
+      expect(drawn(hz, cap)).toBeLessThanOrEqual(cap + 1);
+    }
+  });
+
+  it("does not halve a display that already matches the cap", () => {
+    expect(drawn(60, 60)).toBeGreaterThan(59);
+  });
+
+  it("restarts its schedule after a stall instead of drawing a burst", () => {
+    const limiter = createFrameLimiter(60);
+    expect(limiter.ready(0)).toBe(true);
+    expect(limiter.ready(5000)).toBe(true);
+    expect(limiter.ready(5007)).toBe(false);
+  });
+
+  it("keeps the governor from treating a low cap as a slow device", () => {
+    const applied: number[] = [];
+    const g = createFrameGovernor(2, 1, (pr) => applied.push(pr), () => governorMinFps(30));
+    for (let t = 0; t <= 40_000; t += 1000 / 30) g.frame(t + 1);
+    expect(applied).toEqual([]);
+    expect(governorMinFps(0)).toBe(40);
+    expect(governorMinFps(120)).toBe(40);
   });
 });

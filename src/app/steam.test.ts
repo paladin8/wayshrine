@@ -3,7 +3,8 @@ import { monumentSpecs } from "../content";
 import { newGame } from "../game";
 import { PILGRIMS_WAKE_STARS } from "../world";
 import { createSaveStore, memoryStorage } from "./saves";
-import { createSteamSaveStorage, earnedSteamAchievements, type SteamSaveSnapshot } from "./steam";
+import { detectLocale } from "./i18n";
+import { createSteamSaveStorage, earnedSteamAchievements, steamLanguageTag, type SteamSaveSnapshot } from "./steam";
 
 describe("Steam journey storage", () => {
   it("imports a legacy journey, excludes preferences, and reloads progress and position", async () => {
@@ -92,5 +93,15 @@ describe("Steam milestones", () => {
     expect(earnedSteamAchievements(state, PILGRIMS_WAKE_STARS, 66)).not.toContain("PILGRIMS_WAKE");
     expect(earnedSteamAchievements({ ...state, pilgrimsWakeUsed: true }, PILGRIMS_WAKE_STARS, 66)).toContain("PILGRIMS_WAKE");
     expect(earnedSteamAchievements(state, 66, 66).at(-1)).toBe("ALL_LANDMARKS");
+  });
+});
+
+describe("Steam language", () => {
+  it("maps the game's Steam language ahead of the system language, and ignores languages the game lacks", () => {
+    expect(detectLocale([steamLanguageTag("japanese")!, "en-US"])).toBe("ja");
+    expect(detectLocale([steamLanguageTag("english")!, "ja-JP"])).toBe("en");
+    expect(steamLanguageTag("french")).toBeNull();
+    expect(steamLanguageTag(null)).toBeNull();
+    expect(steamLanguageTag(undefined)).toBeNull();
   });
 });
