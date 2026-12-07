@@ -60,17 +60,21 @@ const CSS = `
   body:has(.map.small:not([hidden])) .hud .bc{left:14px;right:calc(68px + var(--corner-map-size));transform:none}
   body:has(.map.small:not([hidden])) .hud .gear-reveal{left:calc((100% - var(--corner-map-size) - 12px)/2);max-width:calc(100% - var(--corner-map-size) - 44px)}
 }
+/* With touch controls the act button sits left of the button column, so messages stop short of it. */
+.touch-device:has(.map.small:not([hidden])) .hud .bc{left:14px;right:190px;transform:none}
 .hud .msg{display:inline-block;padding:8px 16px;border-radius:10px;background:#2a2424dd;color:#f2ede0}
 .hud .lname{position:absolute;inset:0;opacity:0;--em:clamp(28px,10vh,100px)}
 .hud .lname::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 34% 52% at 50% 52%,#120c0c8c,#120c0c00)}
 .hud .lname .ja{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.hud .lname .en{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(var(--ja-half,120px) + clamp(20px,4vh,44px)))}
-.hud .lname .ja img{max-height:58vh}
+.hud .lname .en{position:absolute;left:50%;top:calc(100% + clamp(20px,4vh,44px));width:max-content;transform:translateX(-50%)}
+.hud .lname .ja > img{max-height:58vh}
 .hud .lname img{display:block;max-width:92vw;filter:drop-shadow(0 0 5px #140c0ccc) drop-shadow(0 2px 3px #140c0c99)}
 .hud .lname.near{inset:auto 0 clamp(64px,10vh,110px) 0;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1vh,10px);pointer-events:none;--em:clamp(11px,3.4vh,34px)}
 .hud .lname.near::before{display:none}
 .hud .lname.near .ja,.hud .lname.near .en{position:static;transform:none}
 .hud .lname.near .ja img{max-height:30vh}
+/* Short screens: keep the landmark name above the message line. */
+@media(max-height:440px){.hud .lname.near{bottom:88px}.hud .lname.near .ja img{max-height:24vh}}
 .hud .gear-reveal{position:absolute;bottom:clamp(76px,15vh,132px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 38px);padding:12px 20px 14px;text-align:center;border:1px solid #e6c68a85;border-radius:4px;background:#332419ee;color:#fff4d5;box-shadow:0 7px 21px #19100973}
 .hud .gear-reveal strong{display:block;margin-bottom:4px;font:400 25px/1.15 "Kaushan Script",cursive;color:#ffdfa3}
 .hud .gear-reveal:lang(ja) strong{font-family:"Yuji Syuku",serif}
@@ -136,9 +140,9 @@ export function createHud(container: HTMLElement): Hud {
   const enImg = document.createElement("img");
   jaImg.lang = "ja";
   enImg.lang = "en";
-  jaBox.appendChild(jaImg);
   enBox.appendChild(enImg);
-  lname.append(jaBox, enBox);
+  jaBox.append(jaImg, enBox);
+  lname.appendChild(jaBox);
   root.appendChild(lname);
   let shownId: string | null = null;
 
@@ -174,18 +178,10 @@ export function createHud(container: HTMLElement): Hud {
     img.style.height = `calc(${img.naturalHeight / GLYPH_PX} * var(--em))`;
     img.style.width = "auto";
   };
-  const placeEnglish = (): void => {
-    // Space the English below the Japanese, which stays centred on the screen.
-    lname.style.setProperty("--ja-half", `${jaImg.getBoundingClientRect().height / 2}px`);
-  };
-  jaImg.onload = () => {
-    sizeToEm(jaImg);
-    placeEnglish();
-  };
+  jaImg.onload = () => sizeToEm(jaImg);
   enImg.onload = () => sizeToEm(enImg);
   nearJa.onload = () => sizeToEm(nearJa);
   nearEn.onload = () => sizeToEm(nearEn);
-  window.addEventListener("resize", placeEnglish);
 
   return {
     actions: tr,
@@ -224,7 +220,6 @@ export function createHud(container: HTMLElement): Hud {
         enBox.style.display = n.english ? "block" : "none";
         lname.style.display = "block";
         lname.style.opacity = String(n.opacity);
-        if (n.opacity > 0) placeEnglish();
       } else if (lname.style.display !== "none") {
         lname.style.display = "none";
         shownId = null;

@@ -51,7 +51,7 @@ const SOUND_DELAY_MS = 400;
 const HAND_EN = '"Kaushan Script","Segoe Script","Bradley Hand","Brush Script MT",cursive';
 const HAND_JA = '"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif';
 const NARROW = "(max-width: 760px), (max-height: 420px)";
-const SMALL_PAGE = "(max-width: 480px) and (max-height: 445px)";
+const SMALL_PAGE = "(max-height: 420px), (max-width: 480px) and (max-height: 445px)";
 
 /** Fine speckle for leather and paper, and low-frequency brown stains for aged paper. */
 const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
@@ -165,6 +165,7 @@ const CSS = `
 .nb-turn.prev{left:clamp(8px,2vw,20px)}
 .nb-turn.next{right:clamp(8px,2vw,20px)}
 .nb-x{position:absolute;top:-12px;right:-12px;z-index:3;font-size:18px}
+@media(max-width:760px),(max-height:420px){.nb-x{top:-6px;right:-6px}}
 @media(prefers-reduced-motion:reduce){.nb-overlay.open{animation:none}}
 .nb-spread{perspective:2600px}
 .nb-spread.opening .nb-page.left{visibility:hidden}

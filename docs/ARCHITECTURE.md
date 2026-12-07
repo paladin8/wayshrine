@@ -28,7 +28,8 @@ State flows down; `app` turns input into calls on `game` and hands results to `r
 ## Terrain and streaming
 - Ground is a grid of 1x1 **tiles**; a **chunk** is 16x16 tiles. `Terrain.tileAt(tx, tz)` returns biome, height and region id as a pure function of seed and tile coordinates (`world/terrain-grid.ts`).
 - Heights are quantised so terrain reads as low-poly facets. Land shrines stand on flat terraces. Ordinary lake and sea shrines sit at the waterline with clear approaches for restoration from a boat.
-- `render/stage.ts` streams chunks within `LOAD_RADIUS` of the player and unloads beyond `LOAD_RADIUS + 1`. Chunk geometry (terrain, props and details) is built in two Web Workers (`render/chunk-source.ts`, `render/chunk-worker.ts`); the main thread only wraps the transferred typed arrays into geometry, a few chunks per frame. Without `Worker` (or with `?noworker`) the stage builds chunks itself. A chunk mesh keeps alive and dead colours, so restoring a region changes what is drawn without rebuilding geometry.
+- `render/stage.ts` queues nearby chunks when the camera enters a new chunk or changes its streaming radius. Phones build the opening view synchronously, attach streamed geometry one chunk per frame and release distant chunks after wide views. Two Web Workers build terrain, props and details from the seed and the monuments near each requested chunk. Without workers, the stage builds the queued chunks itself. Restoring a region updates its colours without rebuilding geometry.
+- Auto graphics starts phones at up to 1.25× resolution and steps down after sustained slow frames. The lower graphics tiers refresh the gameplay shadow map up to 30 times per second during steady movement.
 - Movement (`game/player.ts`) checks the four corners of the player's footprint against tile biomes and slides along obstacles. It is the single place walkability is decided; the tile-level progression test uses the same `canTraverse` rule.
 
 ## Props

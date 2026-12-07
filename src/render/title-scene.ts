@@ -62,13 +62,13 @@ const LANTERNS: ReadonlyArray<readonly [number, number, number]> = [
 const PETALS = 70;
 
 export function createTitleScene(container: HTMLElement, { reducedMotion, character, graphics, frameRateCap }: TitleSceneOptions): TitleScene | null {
+  const device = browserTraits();
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+    renderer = new THREE.WebGLRenderer({ antialias: !device.coarsePointer || device.devicePixelRatio <= 1, powerPreference: "low-power" });
   } catch {
     return null;
   }
-  const device = browserTraits();
   const tierFor = (choice: QualityChoice): RenderQuality => (choice === "auto" ? renderQuality(device) : QUALITY_TIERS[choice]);
   let graphicsChoice = graphics;
   let quality = tierFor(graphicsChoice);
@@ -578,7 +578,7 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
   const autoGovernor = () => createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => {
     renderer.setPixelRatio(ratio);
     resize();
-  }, () => governorMinFps(cap));
+  }, () => governorMinFps(cap), quality.tier);
   let governor = graphicsChoice === "auto" ? autoGovernor() : null;
   const frame = (now: number): void => {
     if (!limiter.ready(now)) {

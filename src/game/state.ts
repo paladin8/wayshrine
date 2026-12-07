@@ -98,6 +98,17 @@ export function revealLandmarks(state: GameState, world: World): GameState {
   return { ...state, revealedLandmarks };
 }
 
+/** Sample offsets are shared by every discovery check. */
+const discoveryProbes = (reveal: number): readonly Point[] => [reveal / 3, (reveal * 2) / 3, reveal].flatMap((radius) => {
+  const probes = Math.max(12, Math.ceil((2 * Math.PI * radius) / 16));
+  return Array.from({ length: probes }, (_, k) => {
+    const a = (k * 2 * Math.PI) / probes;
+    return { x: Math.cos(a) * radius, z: Math.sin(a) * radius };
+  });
+});
+const NEAR_PROBES = discoveryProbes(REVEAL_DISTANCE);
+const WIDE_PROBES = discoveryProbes(WAKE_REVEAL_DISTANCE);
+
 /**
  * Marks the player's region and any shrine close enough to see as explored.
  * Returns the same object when nothing is new, so callers can cheaply detect change.
@@ -106,7 +117,6 @@ export function discoverNear(state: GameState, world: World, pos: Point): GameSt
   const here = world.regionAt(pos.x, pos.z);
   const woke = landmarksRestored(state, world) >= PILGRIMS_WAKE_STARS;
   const sight = woke ? WAKE_DISCOVER_RADIUS : DISCOVER_RADIUS;
-  const reveal = woke ? WAKE_REVEAL_DISTANCE : REVEAL_DISTANCE;
   const reach = Math.max(1, Math.ceil(sight / REGION_SIZE));
   let next: Set<string> | null = null;
   for (let dz = -reach; dz <= reach; dz++) {
@@ -120,15 +130,11 @@ export function discoverNear(state: GameState, world: World, pos: Point): GameSt
     }
   }
   // Any region whose ground lies within the reveal distance: probe rings around the player, spaced well inside a region.
-  for (const radius of [reveal / 3, (reveal * 2) / 3, reveal]) {
-    const probes = Math.max(12, Math.ceil((2 * Math.PI * radius) / 16));
-    for (let k = 0; k < probes; k++) {
-      const a = (k * 2 * Math.PI) / probes;
-      const r = world.regionAt(pos.x + Math.cos(a) * radius, pos.z + Math.sin(a) * radius);
-      if (!state.explored.has(r.id) && !next?.has(r.id)) {
-        next ??= new Set(state.explored);
-        next.add(r.id);
-      }
+  for (const offset of woke ? WIDE_PROBES : NEAR_PROBES) {
+    const r = world.regionAt(pos.x + offset.x, pos.z + offset.z);
+    if (!state.explored.has(r.id) && !next?.has(r.id)) {
+      next ??= new Set(state.explored);
+      next.add(r.id);
     }
   }
   return next ? { ...state, explored: next } : state;
@@ -138,6 +144,12 @@ export function discoverNear(state: GameState, world: World, pos: Point): GameSt
 export function collectMonument(state: GameState, id: string): GameState {
   if (state.collected.includes(id)) return state;
   return { ...state, collected: [...state.collected, id] };
+}
+
+/** Debug only: takes a rubbing back out of the book, as if it had never been read. */
+export function uncollectMonument(state: GameState, id: string): GameState {
+  if (!state.collected.includes(id)) return state;
+  return { ...state, collected: state.collected.filter((c) => c !== id) };
 }
 
 export function isCollected(state: GameState, id: string): boolean {
@@ -221,7 +233,11 @@ export function resetGame(state: GameState): GameState {
 /** How many landmarks have been restored. */
 export function landmarksRestored(state: GameState, world: World): number {
   let n = 0;
-  for (const id of state.restored) if (world.regionById(id).landmark) n++;
+  if (state.restored.size < world.landmarks.length) {
+    for (const id of state.restored) if (world.regionById(id).landmark) n++;
+  } else {
+    for (const region of world.landmarks) if (state.restored.has(region.id)) n++;
+  }
   return n;
 }
 

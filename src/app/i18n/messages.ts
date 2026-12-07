@@ -74,6 +74,8 @@ export interface Messages {
   };
   readonly photo: {
     readonly hint: string;
+    /** The same, for a touch screen. */
+    readonly hintTouch: string;
     readonly capture: string;
     readonly hideTraveller: string;
     readonly showTraveller: string;

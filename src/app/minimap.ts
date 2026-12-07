@@ -134,6 +134,7 @@ const CSS = `
 .map.small{right:14px;bottom:14px}
 .map.small canvas{width:var(--corner-map-size);height:auto}
 @media(max-width:700px){:root{--corner-map-size:116px}}
+@media(max-height:440px){:root{--corner-map-size:min(116px,30vh)}.map .hint{font-size:12px}}
 .map-zoom{position:fixed;bottom:14px;right:calc(26px + var(--corner-map-size));width:34px;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #2a242422;background:#fffaf0cc;color:#2a2424;font:600 15px/1 ${UI_FONT};cursor:pointer;pointer-events:auto}
 .map-zoom:hover{background:#fffaf0}
 .map-zoom.alone{right:14px}
@@ -141,6 +142,8 @@ const CSS = `
 .map canvas{display:block}
 .map canvas.travel{cursor:pointer}
 .map-reveal-star{position:fixed;left:0;top:0;z-index:6;width:36px;height:36px;opacity:0;pointer-events:none;filter:drop-shadow(0 0 5px #ffd66b)}
+.map-sparkle{position:fixed;left:0;top:0;z-index:6;width:12px;height:12px;margin:-6px 0 0 -6px;background:#fff1b8;pointer-events:none;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 3px #ffd66b)}
 .map-reveal-ring{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;box-sizing:border-box;border:2px solid #ffedac;
   border-radius:50%;box-shadow:0 0 0 1px #2a2424,inset 0 0 0 1px #2a2424;pointer-events:none;z-index:1}
 .map .hint{position:absolute;left:5px;bottom:4px;max-width:calc(100% - 10px);box-sizing:border-box;padding:2px 4px;border-radius:4px;background:#252120e8;font:600 14px/1.25 ${UI_FONT};color:#fff8eb}
@@ -150,6 +153,7 @@ const CSS = `
 .map .legend .sw{display:inline-block;flex:none;width:14px;height:14px;border-radius:3px;border:1px solid #fffaf099}
 .map .legend .sw.blocked{background-image:repeating-linear-gradient(45deg,#0000 0 3px,#2a2424b3 3px 5px)}
 .map .legend .need{color:#f2ddbb}
+@media(max-height:440px){.map.large .legend{display:grid;grid-template-columns:repeat(2,auto);gap:2px 12px;left:6px;top:6px;max-width:calc(100% - 12px);padding:5px 8px;font-size:11px}}
 .map.large canvas{cursor:grab;touch-action:none}
 .map.large canvas.travel{cursor:pointer}
 .map.large canvas.dragging{cursor:grabbing}
@@ -219,7 +223,7 @@ export function createMinimap(
     const box = frame.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const x = window.innerWidth / 2;
-    const y = Math.min(118, window.innerHeight * 0.16);
+    const y = window.innerHeight / 2;
     const tx = box.left + box.width / 2;
     const ty = box.top + box.height / 2;
     const pose = (px: number, py: number, scale: number) => `translate(${px - 18}px,${py - 18}px) scale(${scale})`;
@@ -232,14 +236,49 @@ export function createMinimap(
       { transform: pose(x, y, 0.55), opacity: 0.65, easing: "ease-out" },
       { transform: pose(x, y, 1.12), opacity: 1, offset: 0.17, easing: "ease-out" },
       { transform: pose(x, y, 1), opacity: 1, offset: 0.34, easing: "ease-in" },
-      { transform: pose(x + (tx - x) * 0.5, y + (ty - y) * 0.27 - 34, 0.7), opacity: 1, offset: 0.65, easing: "ease-out" },
-      { transform: pose(tx, ty, 0.26), opacity: 1, offset: 0.94 },
-      { transform: pose(tx, ty, 0.2), opacity: 0 },
+      { transform: pose(x + (tx - x) * 0.5, y + (ty - y) * 0.27 - 34, 1), opacity: 1, offset: 0.65, easing: "ease-out" },
+      { transform: pose(tx, ty, 1), opacity: 1, offset: 0.94 },
+      { transform: pose(tx, ty, 1), opacity: 0 },
     ], { duration: reduceMotion.matches ? 650 : 1700 });
     flight = started;
+    if (!reduceMotion.matches) trailSparkles(started);
     void started.ready.then(() => {
       if (flight === started && started.playState !== "idle") onReveal();
     }, () => {});
+  }
+
+  /** Drops short-lived sparkles behind the flying star, only while it is actually moving. */
+  function trailSparkles(flightAnimation: Animation): void {
+    let lastX = NaN;
+    let lastY = NaN;
+    const step = (): void => {
+      if (flight !== flightAnimation || flightAnimation.playState !== "running") return;
+      const box = revealStar.getBoundingClientRect();
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      if (Math.hypot(cx - lastX, cy - lastY) >= 9 || Number.isNaN(lastX)) {
+        if (!Number.isNaN(lastX)) {
+          const sparkle = document.createElement("div");
+          sparkle.className = "map-sparkle";
+          sparkle.setAttribute("aria-hidden", "true");
+          const px = cx + (Math.random() - 0.5) * 14;
+          const py = cy + (Math.random() - 0.5) * 14;
+          const drift = (Math.random() - 0.5) * 18;
+          const size = 0.5 + Math.random() * 0.7;
+          container.appendChild(sparkle);
+          const fade = sparkle.animate([
+            { transform: `translate(${px}px,${py}px) scale(${size}) rotate(0deg)`, opacity: 1 },
+            { transform: `translate(${px + drift}px,${py + 10 + Math.random() * 8}px) scale(0) rotate(90deg)`, opacity: 0 },
+          ], { duration: 520 + Math.random() * 240, easing: "ease-out" });
+          const remove = (): void => sparkle.remove();
+          void fade.finished.then(remove, remove);
+        }
+        lastX = cx;
+        lastY = cy;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function showRevealRing(id: string, x: number, y: number): void {
@@ -294,7 +333,11 @@ export function createMinimap(
 
   /** The legend: each biome seen so far, and the gear a blocked one needs. Rebuilt only when it changes. */
   let legendKey = "";
+  let lastLegend: MapInput | undefined;
   function updateLegend(input: MapInput): void {
+    if (lastLegend?.state.explored === input.state.explored && lastLegend.state.restored === input.state.restored &&
+        lastLegend.names.terrain === input.names.terrain && lastLegend.names.needs === input.names.needs) return;
+    lastLegend = input;
     const caps = capabilitiesOf(input.state, world);
     const seen = new Set<Biome>(["meadow"]);
     for (const id of input.state.explored) seen.add(world.regionById(id).biome);
@@ -321,6 +364,61 @@ export function createMinimap(
         return row;
       }),
     );
+  }
+
+  let lastTerrain: { state: GameState; centre: Point; scale: number; size: number; block: number } | undefined;
+  function drawTerrain(state: GameState, caps: ReadonlySet<Capability>, centre: Point, scale: number, size: number, block: number): void {
+    // Hover, reveal rings and the reticle can redraw over the last terrain raster.
+    if (lastTerrain && lastTerrain.state.explored === state.explored && lastTerrain.state.restored === state.restored &&
+        lastTerrain.centre.x === centre.x && lastTerrain.centre.z === centre.z && lastTerrain.scale === scale &&
+        lastTerrain.size === size && lastTerrain.block === block) return;
+    lastTerrain = { state, centre, scale, size, block };
+    const n = Math.ceil(size / block);
+    if (sample.width !== n || sample.height !== n) {
+      sample.width = n;
+      sample.height = n;
+    }
+    const image = sctx.createImageData(n, n);
+    const ids: string[] = new Array<string>(n * n);
+    const colours = new Map<string, { colour: RGB; blocked: boolean }>();
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const u = ((i + 0.5) * block - size / 2) * scale;
+        const v = (size / 2 - (j + 0.5) * block) * scale;
+        const r = world.regionAt(centre.x + R.x * u + F.x * v, centre.z + R.z * u + F.z * v);
+        ids[j * n + i] = r.id;
+        let c = colours.get(r.id);
+        if (!c) {
+          c = { colour: regionRgb(r, state), blocked: isExplored(state, r) && !canTraverse(r.biome, caps) };
+          colours.set(r.id, c);
+        }
+        // Ground the player cannot cross yet is hatched, so a wall reads as a wall.
+        const hatch = c.blocked && (i + j) % 4 === 0 ? 0.62 : 1;
+        const k = (j * n + i) * 4;
+        image.data[k] = c.colour[0] * hatch;
+        image.data[k + 1] = c.colour[1] * hatch;
+        image.data[k + 2] = c.colour[2] * hatch;
+        image.data[k + 3] = 255;
+      }
+    }
+    // Darken cells on a region boundary so the Voronoi shapes read clearly.
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const id = ids[j * n + i]!;
+        // Borders appear only beside explored regions, so fog never reveals the layout beyond.
+        const left = i > 0 ? ids[j * n + i - 1] : undefined;
+        const above = j > 0 ? ids[(j - 1) * n + i] : undefined;
+        const explored = state.explored.has(id);
+        const border = (left !== undefined && left !== id && (explored || state.explored.has(left))) ||
+          (above !== undefined && above !== id && (explored || state.explored.has(above)));
+        if (!border) continue;
+        const k = (j * n + i) * 4;
+        image.data[k] = image.data[k]! * 0.72;
+        image.data[k + 1] = image.data[k + 1]! * 0.72;
+        image.data[k + 2] = image.data[k + 2]! * 0.72;
+      }
+    }
+    sctx.putImageData(image, 0, 0);
   }
 
   function draw(input: MapInput, size: number, block: number): void {
@@ -378,50 +476,11 @@ export function createMinimap(
       centre = { x: u * R.x + v * F.x, z: u * R.z + v * F.z };
     }
 
-    const n = Math.ceil(size / block);
-    sample.width = n;
-    sample.height = n;
-    const image = sctx.createImageData(n, n);
-    const ids: string[] = new Array<string>(n * n);
-    const colours = new Map<string, RGB>();
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const u = ((i + 0.5) * block - size / 2) * scale;
-        const v = (size / 2 - (j + 0.5) * block) * scale;
-        const r = world.regionAt(centre.x + R.x * u + F.x * v, centre.z + R.z * u + F.z * v);
-        ids[j * n + i] = r.id;
-        let c = colours.get(r.id);
-        if (!c) {
-          c = regionRgb(r, state);
-          colours.set(r.id, c);
-        }
-        // Ground the player cannot cross yet is hatched, so a wall reads as a wall.
-        const hatch = isExplored(state, r) && !canTraverse(r.biome, caps) && (i + j) % 4 === 0 ? 0.62 : 1;
-        const k = (j * n + i) * 4;
-        image.data[k] = c[0] * hatch;
-        image.data[k + 1] = c[1] * hatch;
-        image.data[k + 2] = c[2] * hatch;
-        image.data[k + 3] = 255;
-      }
+    drawTerrain(state, caps, centre, scale, size, block);
+    if (canvas.width !== size || canvas.height !== size) {
+      canvas.width = size;
+      canvas.height = size;
     }
-    // Darken cells on a region boundary so the Voronoi shapes read clearly.
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const id = ids[j * n + i]!;
-        // Borders appear only beside explored regions, so fog never reveals the layout beyond.
-        const differs = (other: string | undefined): boolean =>
-          other !== undefined && other !== id && (state.explored.has(id) || state.explored.has(other));
-        const border = (i > 0 && differs(ids[j * n + i - 1])) || (j > 0 && differs(ids[(j - 1) * n + i]));
-        if (!border) continue;
-        const k = (j * n + i) * 4;
-        image.data[k] = image.data[k]! * 0.72;
-        image.data[k + 1] = image.data[k + 1]! * 0.72;
-        image.data[k + 2] = image.data[k + 2]! * 0.72;
-      }
-    }
-    sctx.putImageData(image, 0, 0);
-    canvas.width = size;
-    canvas.height = size;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sample, 0, 0, size, size);
 
@@ -725,11 +784,15 @@ export function createMinimap(
       frame.hidden = !shown;
       zoom.classList.toggle("alone", !shown);
       zoom.style.display = expanded || !input.showOverview ? "none" : "";
-      zoom.title = input.labels.zoom ?? "";
-      zoom.setAttribute("aria-label", zoom.title);
+      const zoomLabel = input.labels.zoom ?? "";
+      if (zoom.title !== zoomLabel) {
+        zoom.title = zoomLabel;
+        zoom.setAttribute("aria-label", zoomLabel);
+      }
       if (!shown) return;
       setText(hint, expanded ? `${input.labels.close} · ${input.labels.travel}` : input.labels.expand);
-      const size = expanded ? Math.max(240, Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.78)) : SMALL_SIZE;
+      const share = window.innerHeight <= 440 ? 0.9 : 0.78;
+      const size = expanded ? Math.max(240, Math.floor(Math.min(window.innerWidth, window.innerHeight) * share)) : SMALL_SIZE;
       if (expanded) updateLegend(input);
       const key = [
         expanded,
@@ -739,7 +802,9 @@ export function createMinimap(
         input.target?.id ?? "",
       ].join("|");
       const moved = Math.hypot(input.pos.x - lastPos.x, input.pos.z - lastPos.z);
-      if (key === lastKey && lastInput?.state === input.state && lastInput.heldReveals === input.heldReveals &&
+      if (key === lastKey && lastInput && lastInput.state.restored === input.state.restored &&
+          lastInput.state.explored === input.state.explored && lastInput.state.revealedLandmarks === input.state.revealedLandmarks &&
+          (!input.monuments || lastInput.state.collected === input.state.collected) && lastInput.heldReveals === input.heldReveals &&
           lastInput.names.terrain === input.names.terrain && moved < 2) return;
       lastKey = key;
       lastPos = input.pos;

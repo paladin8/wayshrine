@@ -11,6 +11,7 @@ import {
   capabilitiesOf,
   clearOfObstacles,
   collectMonument,
+  uncollectMonument,
   createRestorationWake,
   isCollected,
   deserialize,
@@ -184,6 +185,7 @@ const KEY_MUTE = "KeyN";
 /** Debug only. */
 const KEY_UNRESTORE = "KeyU";
 const KEY_RUBBING = "KeyR";
+const KEY_UNREAD_RUBBING = "KeyT";
 const KEY_NEXT_SHRINE = "KeyG";
 
 type SaveNotice = keyof Messages["saveNotice"];
@@ -334,7 +336,7 @@ function startGame(
       if (audible) cues.play("haiku-cicadas", 1.1);
       else cues.stop("haiku-cicadas", 1.35);
     },
-  }, railway, createChunkSource(world.seed, monumentSpecs));
+  }, railway, createChunkSource(world.seed, monuments));
   const obstacles: Obstacles = {
     near(x, z, reach) {
       const nearby = sceneryObstacles.near(x, z, reach);
@@ -515,10 +517,12 @@ function startGame(
   let gearMusic: { from: MusicSet; to: MusicSet; switchAt: number; t: number } | null = null;
   const gearAnimating = (): boolean => boatVoyage !== null || shipVoyage !== null || snowshoeMoment !== null
     || climbMoment !== null || getaMoment !== null || lanternMoment !== null || ashMoment !== null || pilgrimsWakeMoment !== null;
-  const momentBusy = (): boolean => trainRide !== null || awakening !== null || gearAnimating()
-    || (gearReveal !== null && gearReveal.gear !== "pilgrimsWake");
+  /** The gear unlock notice blocks other interactions, but never walking. */
+  const movementBusy = (): boolean => trainRide !== null || awakening !== null || gearAnimating();
+  const momentBusy = (): boolean => movementBusy() || (gearReveal !== null && gearReveal.gear !== "pilgrimsWake");
   let lastRestored: GameState["restored"] | undefined;
   let restoredLandmarks: readonly string[] = [];
+  let caps = capabilitiesForCount(0);
   const hasUsedPilgrimsWake = (): boolean => state.pilgrimsWakeUsed && restoredLandmarks.length >= PILGRIMS_WAKE_STARS;
   /** Themes are earned per world. A saved choice may belong to another seed. */
   const earnedMusicSets = (): readonly boolean[] => [
@@ -671,7 +675,7 @@ function startGame(
         saves.write(slot.id, body, count, () => { savedBody = body; });
         if (exiting) {
           writePlaytime();
-          if (!momentBusy()) writePosition(pos);
+          if (!movementBusy()) writePosition(pos);
         }
         return true;
       });
@@ -692,7 +696,7 @@ function startGame(
   /** Saves foreground playtime, and position when a scripted moment is not carrying the player. */
   const saveCheckpoint = (forceTime = false): void => {
     samplePlaytime();
-    const position = !momentBusy() && (pos.x !== savedAt.x || pos.z !== savedAt.z) ? pos : null;
+    const position = !movementBusy() && (pos.x !== savedAt.x || pos.z !== savedAt.z) ? pos : null;
     const saveTime = pendingPlaytimeMs >= (forceTime ? 1 : PLAYTIME_SAVE_MS);
     if (saveConflict || (!position && !saveTime)) return;
     void withJourneyLock(() => {
@@ -751,6 +755,15 @@ function startGame(
   const readRubbingHere = (): void => {
     const next = monuments.inRegion(world.regionAt(pos.x, pos.z).id).find((m) => !isCollected(state, m.id));
     if (next) readMonument(next.id);
+  };
+
+  /** Debug: takes the most recently read rubbing back out of the book, and the map stars it earned. */
+  const unreadRubbing = (): void => {
+    const id = state.collected[state.collected.length - 1];
+    if (id === undefined) return;
+    state = revealLandmarks(uncollectMonument(state, id), world);
+    pendingRubbingReveals = pendingRubbingReveals.filter((region) => state.revealedLandmarks.has(region.landmark!.id));
+    saveGame(state);
   };
 
   /** Debug: un-restores the shrine or landmark within reach, else the one whose region the player is in. */
@@ -862,6 +875,7 @@ function startGame(
         pos = startPosition(terrain);
       },
       readRubbing: readRubbingHere,
+      unreadRubbing: unreadRubbing,
       goToTarget: goToNextShrine,
       previewBoatUnlock: () => previewGearUnlock("boat"),
       previewSnowshoeUnlock: () => previewGearUnlock("snowshoes"),
@@ -1034,6 +1048,7 @@ function startGame(
     if (e.code === KEY_BACKPACK && !momentBusy() && !e.metaKey && !e.ctrlKey && !e.altKey) backpack.toggle();
     if (debug && e.code === KEY_UNRESTORE) unrestoreHere();
     if (debug && e.code === KEY_RUBBING) readRubbingHere();
+    if (debug && e.code === KEY_UNREAD_RUBBING) unreadRubbing();
     if (debug && e.code === KEY_NEXT_SHRINE && !e.metaKey && !e.ctrlKey && !e.altKey) goToNextShrine();
     if (e.code === KEY_MUTE) settings.update({ muted: !settings.get().muted });
     if (KEY_ACT.includes(e.code)) {
@@ -1131,6 +1146,7 @@ function startGame(
     fileStem: () => `wayshrine-${world.seed}`,
     save: desktop?.savePhoto && (async (name, blob) => desktop.savePhoto!(name, await blob.arrayBuffer())),
     messages: () => messagesFor(settings.get().language).photo,
+    touch: () => input.device() === "touch",
     onCaptured: (landmarkId) => {
       state = recordPhoto(state, landmarkId);
       saveGame(state);
@@ -1174,6 +1190,7 @@ function startGame(
   applyGraphics(settings.get());
   settings.subscribe(applyGraphics);
 
+  let lastDiscovery: { pos: Point; explored: GameState["explored"]; wide: boolean } | undefined;
   let last = performance.now();
   const frame = (now: number): void => {
     if (!frameLimiter.ready(now)) {
@@ -1196,17 +1213,23 @@ function startGame(
     if (lastRestored !== state.restored) {
       lastRestored = state.restored;
       restoredLandmarks = world.landmarks.filter((region) => isRestored(state, region)).map((region) => region.landmark!.id);
+      caps = capabilitiesForCount(restoredLandmarks.length);
     }
-    const caps = capabilitiesForCount(restoredLandmarks.length);
     if (boatTrial && !boatVoyage && !onWater(terrain, pos)) boatTrial = false;
     if (shipTrial && !shipVoyage && !onWater(terrain, pos)) shipTrial = false;
     const sailingCaps = boatTrial || shipTrial ? new Set<Capability>([...caps, ...(boatTrial ? ["boat" as const] : []), ...(shipTrial ? ["ship" as const] : [])]) : caps;
     // Losing a capability (a reset, an old save) must never strand the player.
     if (!boatVoyage && !shipVoyage && !trainRide) pos = clearOfObstacles(terrain, sailingCaps, obstacles, safePosition(terrain, sailingCaps, pos));
-    const seen = boatTrial || shipTrial || trainRide ? state : discoverNear(state, world, pos);
-    if (seen !== state) {
-      state = seen;
-      saveGame(state);
+    const wideDiscovery = restoredLandmarks.length >= PILGRIMS_WAKE_STARS;
+    if (!boatTrial && !shipTrial && !trainRide &&
+        (!lastDiscovery || pos.x !== lastDiscovery.pos.x || pos.z !== lastDiscovery.pos.z ||
+         state.explored !== lastDiscovery.explored || wideDiscovery !== lastDiscovery.wide)) {
+      const seen = discoverNear(state, world, pos);
+      if (seen !== state) {
+        state = seen;
+        saveGame(state);
+      }
+      lastDiscovery = { pos, explored: state.explored, wide: wideDiscovery };
     }
     const padInput = input.poll(now / 1000);
     if (photo.active && (momentBusy() || trainRide || boatVoyage || shipVoyage || pilgrimsWakeMoment || modalOpen())) photo.close();
@@ -1219,7 +1242,7 @@ function startGame(
     const walk = walkScale(wanted);
     if (mapOpen && !modalOpen() && input.device() === "gamepad") minimap.pad(strongest(padInput.pad.look, padInput.pad.move), padInput.pad.zoom, dt); // either stick or the D-pad pans
     let moving = false;
-    if (!momentBusy() && (right !== 0 || up !== 0)) {
+    if (!movementBusy() && (right !== 0 || up !== 0)) {
       const dir = stage.groundDirection(right, up);
       const from = pos;
       const moved = movePlayer(pos, dir, dt * walk, terrain, sailingCaps, obstacles);
@@ -1454,7 +1477,8 @@ function startGame(
       : station !== null && railway && railwayPowered(railway, state) ? "board"
       : stone && isLegible(state, stone) ? "read"
       : null;
-    input.touch.setText({ rotate: t.controls.rotate, act: t.controls.act, map: t.controls.map, box: t.controls.box, overview: t.controls.overview });
+    input.touch.setText({ rotate: t.controls.rotate, act: t.controls.act, map: t.controls.map, overview: t.controls.overview, photo: t.photo.open });
+    container.classList.toggle("touch-device", device === "touch");
     input.touch.setVisible(device === "touch" && !modalOpen() && !monumentUi.isReading() && !photo.active);
     input.touch.setAct(actKind);
     if (state.collected.length !== drawnCollected || prefs.language !== drawnLanguage) {
@@ -1467,20 +1491,21 @@ function startGame(
       drawnLandmarks = restoredLandmarks.length;
       notebook.refresh();
     }
-    const guide = nextShrine(world, state, pos);
+    const guide = debug && prefs.showMinimap ? nextShrine(world, state, pos) : null;
     const reading = monumentUi.isReading();
     backpack.update({ messages: t, restored: restoredLandmarks.length });
     const notice = gearReveal ? t.gearReveal[gearReveal.gear] : welcomeLeft > 0 && !modalOpen() ? { ...t.welcome, hint: device === "gamepad" ? t.controls.welcomeGamepad : device === "touch" ? t.controls.welcomeTouch : t.welcome.hint } : null;
     hud.update({
       restoredLandmarks,
-      prompt: reading ? null : prompt,
+      // The button names its own verb on touch, so the line of instructions is redundant while it shows.
+      prompt: reading || (device === "touch" && actKind !== null) ? null : prompt,
       hint: reading || momentBusy() ? null : trainLoadNotice > 0 ? t.railway.unavailable : hint,
       notice: notice && { ...notice, locale: prefs.language },
       landmarkName: nameModel,
       nearLandmarkName: nearModel,
       messages: t,
     });
-    minimap.update({ pos, state, heldReveals: pendingRubbingReveals, target: debug ? guide?.region ?? null : null, visible: prefs.showMinimap, labels: device === "keyboard" ? t.map : t.map[device], showOverview: device === "keyboard", names: { landmark: (id) => t.landmarkNames[id] ?? id, terrain: t.terrain, capability: t.capability, needs: t.mapNeeds }, monuments: debug ? monuments.all : undefined, travelToAny: debug });
+    minimap.update({ pos, state, heldReveals: pendingRubbingReveals, target: guide?.region ?? null, visible: prefs.showMinimap, labels: device === "keyboard" ? t.map : t.map[device], showOverview: device === "keyboard", names: { landmark: (id) => t.landmarkNames[id] ?? id, terrain: t.terrain, capability: t.capability, needs: t.mapNeeds }, monuments: debug ? monuments.all : undefined, travelToAny: debug });
 
     const movementTile = moving && !voyageFrame && !lanternMoment ? terrain.tileAtPoint(pos.x, pos.z) : undefined;
     let nextMovementCue = movementTile && MOVEMENT_CUES[movementTile.biome];
@@ -1516,12 +1541,11 @@ function startGame(
     const playing = musicSetIndex(background);
     const availableThemes = unlockedThemes(earnedMusicSets(), playing);
     const themeNumber = availableThemes.indexOf(playing) + 1;
-    const heard = settings.get();
     musicButton.update({
       number: themeNumber,
       total: availableThemes.length,
-      label: messagesFor(heard.language).musicTrack(themeNumber, availableThemes.length),
-      visible: availableThemes.length > 1 && heard.musicVolume > 0 && !heard.muted,
+      label: t.musicTrack(themeNumber, availableThemes.length),
+      visible: availableThemes.length > 1 && prefs.musicVolume > 0 && !prefs.muted,
     });
 
     const lightingProgress = lanternMoment ? Math.max(0, lanternMoment.t / LANTERN_MOMENT_SECONDS) : undefined;
@@ -1535,7 +1559,7 @@ function startGame(
     railView?.(railFrame, railPreparing, t.railway);
     stage.render(dt, {
       player: railPlayer, facing, state: trainRide?.visibleState ?? state,
-      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: settings.get().character, capabilities: caps, overviewZoom: cameraZoom, photo: photo.camera(), awakening: scene, wakes,
+      moving: moving || railWalking || (railFrame !== undefined && railFrame.boarding > 0 && railFrame.boarding < 1), drawing: climbMoment && climbMoment.t >= 0 ? climbMoment.t / CLIMB_MOMENT_SECONDS : undefined, strapping: snowshoeMoment && snowshoeMoment.t >= 0 ? snowshoeMoment.t / SNOWSHOE_MOMENT_SECONDS : getaMoment && getaMoment.t >= 0 ? getaMoment.t / GETA_MOMENT_SECONDS : ashMoment && ashMoment.t >= 0 ? ashMoment.t / ASH_MOMENT_SECONDS : undefined, strapGear: ashMoment ? "ashSandals" : getaMoment ? "geta" : "snowshoes", character: prefs.character, capabilities: caps, overviewZoom: cameraZoom, photo: photo.camera(), awakening: scene, wakes,
       lighting,
       voyage: voyageFrame,
       train: railFrame,

@@ -137,7 +137,7 @@ export const LANDMARK_BLEND = 8;
 /** A placeholder is one solid disc at the site. */
 export const LANDMARK_SOLID_RADIUS = 3.0;
 /** Activation extends this many units past the edges of the landmark footprint. */
-export const LANDMARK_REACH_MARGIN = 3.5;
+export const LANDMARK_REACH_MARGIN = 4.375;
 
 /** Half-width of a landmark's flat or model-shaped footprint. */
 export function footprintHalf(landmark: LandmarkSpec): number {

@@ -13,9 +13,10 @@ describe("renderQuality", () => {
   });
 
   it("caps phones lower, and low-end phones lowest", () => {
-    expect(startingPixelRatio(renderQuality(phone), phone)).toBe(1.5);
+    expect(startingPixelRatio(renderQuality(phone), phone)).toBe(1.25);
     expect(startingPixelRatio(renderQuality(lowPhone), lowPhone)).toBe(1);
     expect(renderQuality(phone).shadowMapSize).toBe(1024);
+    expect(renderQuality(lowPhone).shadowMapSize).toBe(512);
   });
 
   it("never raises a screen's own ratio", () => {
@@ -25,7 +26,7 @@ describe("renderQuality", () => {
 
   it("treats unknown cores and memory as capable", () => {
     const unknown = { ...phone, cores: 0, memoryGb: 0 };
-    expect(renderQuality(unknown).maxPixelRatio).toBe(1.5);
+    expect(renderQuality(unknown).maxPixelRatio).toBe(1.25);
   });
 });
 
@@ -48,6 +49,15 @@ describe("createFrameGovernor", () => {
   it("waits out start-up and a single slow stretch", () => {
     expect(run(25, 7)).toEqual([]);
     expect(run(25, 10)).toEqual([]);
+  });
+
+  it("responds sooner to sustained slow rendering on a phone", () => {
+    const applied: number[] = [];
+    const g = createFrameGovernor(1.25, 0.75, (pr) => applied.push(pr), undefined, "phone");
+    for (let t = 1; t < 5500; t += 40) g.frame(t);
+    expect(applied).toEqual([]);
+    for (let t = 5521; t < 7000; t += 40) g.frame(t);
+    expect(applied).toEqual([1]);
   });
 
   it("ignores single long hitches", () => {

@@ -7,6 +7,7 @@ export {
   capabilitiesOf,
   landmarksRestored,
   collectMonument,
+  uncollectMonument,
   deserialize,
   discoverNear,
   isCollected,

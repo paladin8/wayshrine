@@ -10,6 +10,7 @@ export interface DebugActions {
   readonly resetAll: () => void;
   readonly goToTarget: () => void;
   readonly readRubbing: () => void;
+  readonly unreadRubbing: () => void;
   readonly previewBoatUnlock: () => void;
   readonly previewFirstVoyage: () => void;
   readonly previewFujiRide?: () => void;
@@ -94,6 +95,7 @@ export function createDebugPanel(container: HTMLElement, actions: DebugActions, 
   add(panel, "Reset shrines", actions.resetShrines);
   add(panel, "Reset everything", actions.resetAll);
   add(panel, "Read a rubbing (R)", actions.readRubbing);
+  add(panel, "Unread last rubbing (T)", actions.unreadRubbing);
   add(panel, "Go to next shrine (G)", actions.goToTarget);
   if (actions.quality) addQuality(panel, actions.quality);
 

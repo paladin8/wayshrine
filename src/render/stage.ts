@@ -1,6 +1,6 @@
 import { perfMark, perfInfo, perfGpuBegin, perfGpuEnd } from "./profile";
 import * as THREE from "three";
-import { lifeAt, railwayPowered, vitality, type GameState, type RestorationWake, type TrainFrame, type VoyageFrame } from "../game";
+import { lifeAt, railwayPowered, type GameState, type RestorationWake, type TrainFrame, type VoyageFrame } from "../game";
 import { BIOME_REQUIRES, CHUNK_SIZE, hokoraOf, waveOriginOf, isWater, plateauBase, plateauDistance, railwayClearance, type MonumentPlan, type Obstacle, type Obstacles, type Point, type Terrain, type Capability, type FujiRailway } from "../world";
 import { createAmbient } from "./ambient";
 import { buildFujiTrain } from "./fuji-train";
@@ -215,14 +215,15 @@ export function createStage(
     const height = isWater(region.biome) ? Math.max(y, 1.2) : y;
     return art.top(tx, tz, { ...tile, biome: isWater(tile.biome) ? "meadow" : tile.biome, height, shoal: 0 }, region);
   };
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
   const device = browserTraits();
+  // Dense touch screens can use CSS interpolation instead of allocating a multisample framebuffer.
+  const renderer = new THREE.WebGLRenderer({ antialias: !device.coarsePointer || device.devicePixelRatio <= 1 });
   let qualityChoice: QualityChoice = "auto";
   let quality: RenderQuality = renderQuality(device);
   let frameRateCap = 0;
   renderer.setPixelRatio(startingPixelRatio(quality, device));
   const autoGovernor = () =>
-    createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => renderer.setPixelRatio(ratio), () => governorMinFps(frameRateCap));
+    createFrameGovernor(renderer.getPixelRatio(), quality.minPixelRatio, (ratio) => renderer.setPixelRatio(ratio), () => governorMinFps(frameRateCap), quality.tier);
   let governor: ReturnType<typeof createFrameGovernor> | null = autoGovernor();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const zoomCut = createZoomCut();
@@ -256,6 +257,8 @@ export function createStage(
   let wasRiding = false;
   let wasAtWindow = false;
   const target = new THREE.Vector3();
+  const lastShadowTarget = new THREE.Vector3(Infinity, Infinity, Infinity);
+  let lastShadowTime = -Infinity;
   const offset = new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(120);
   let targetReady = false;
   let aspect = 16 / 9;
@@ -269,6 +272,7 @@ export function createStage(
   scene.add(fill);
   const sun = new THREE.DirectionalLight(0xffffff, 2.4);
   sun.castShadow = true;
+  sun.shadow.autoUpdate = quality.tier === "desktop";
   sun.shadow.normalBias = 0.04; // stops shadow acne on large flat model surfaces
   sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
   sun.shadow.camera.near = 1;
@@ -292,6 +296,7 @@ export function createStage(
   let awakeningRegion: string | null = null;
   let awakeningProgress = 0;
   let wakes: StageView["wakes"];
+  let settledRestored: GameState["restored"] | undefined;
   const wakeOf = (id: string) => wakes?.get(id);
   let clock = 0;
   let playerY = 1;
@@ -311,7 +316,7 @@ export function createStage(
   }
 
   function targetProgress(id: string): number {
-    return vitality(state!, world.regionById(id));
+    return Number(state!.restored.has(id));
   }
 
   /** Progress to draw now; a region seen for the first time appears at its true value. */
@@ -328,72 +333,97 @@ export function createStage(
   }
 
   const pendingChunks = new Set<string>();
+  let chunkWindow = "";
+  let chunkQueue: Array<{ cx: number; cz: number; key: string; distance: number }> = [];
+  let chunkCursor = 0;
+  let lastShrineRegion = "";
+  let pruneProgress = false;
+
+  function addChunk(key: string, mesh: VitalityMesh): void {
+    chunks.set(key, mesh);
+    scene.add(mesh.object);
+  }
 
   function streamChunks(centre: Point, zoom: number, riding: boolean): void {
     const radius = LOAD_RADIUS + Math.ceil(zoom * EXTRA_LOAD_RADIUS);
     const pcx = Math.floor(centre.x / CHUNK_SIZE);
     const pcz = Math.floor(centre.z / CHUNK_SIZE);
-    // Keep a margin so chunks are not rebuilt as the camera zooms in and out.
-    const keep = Math.max(LOAD_RADIUS + EXTRA_LOAD_RADIUS + 1, radius + 1);
-    const add = (key: string, built: VitalityMesh): void => {
-      chunks.set(key, built);
-      scene.add(built.object);
-    };
-    if (chunkSource) {
-      // Chunks built on the workers arrive a few frames after they were asked for; wrapping them is cheap.
-      for (const arrived of chunkSource.take(CHUNKS_MESHED_PER_FRAME)) {
-        const key = chunkKey(arrived.cx, arrived.cz);
-        pendingChunks.delete(key);
-        const wanted = Math.max(Math.abs(arrived.cx - pcx), Math.abs(arrived.cz - pcz)) <= keep || (riding && stationChunks.has(key));
-        if (wanted && !chunks.has(key)) add(key, meshChunk(terrain, arrived.data, shownProgress));
+    // Keep a margin on phones, but release wide-view geometry once it is no longer nearby.
+    const keep = quality.tier === "desktop" ? LOAD_RADIUS + EXTRA_LOAD_RADIUS + 1 : radius + 1;
+    const key = `${pcx},${pcz},${radius},${keep},${riding}`;
+    if (key !== chunkWindow) {
+      chunkWindow = key;
+      const wanted = new Map<string, (typeof chunkQueue)[number]>();
+      for (let dz = -radius; dz <= radius; dz++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const cx = pcx + dx, cz = pcz + dz;
+          const key = chunkKey(cx, cz);
+          wanted.set(key, { cx, cz, key, distance: dx * dx + dz * dz });
+        }
       }
-    }
-    const missing: Array<{ cx: number; cz: number; d: number }> = [];
-    for (let dz = -radius; dz <= radius; dz++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        const key = chunkKey(pcx + dx, pcz + dz);
-        if (!chunks.has(key) && !pendingChunks.has(key)) missing.push({ cx: pcx + dx, cz: pcz + dz, d: dx * dx + dz * dz });
+      if (riding) for (const [key, coords] of stationChunks) {
+        if (!wanted.has(key)) wanted.set(key, { ...coords, key, distance: Infinity });
       }
-    }
-    missing.sort((a, b) => a.d - b.d);
-    if (chunkSource && chunks.size > 0) {
-      for (const w of missing) {
-        if (chunkSource.outstanding() >= CHUNKS_IN_FLIGHT) break;
-        pendingChunks.add(chunkKey(w.cx, w.cz));
-        chunkSource.request(w.cx, w.cz);
-      }
-    } else {
-      // The first frame builds everything so the screen is never empty; later frames are budgeted.
-      const budget = chunks.size === 0 ? missing.length : zoom > 0 ? CHUNKS_PER_FRAME_WIDE : CHUNKS_PER_FRAME;
-      for (const w of missing.slice(0, budget)) add(chunkKey(w.cx, w.cz), buildChunk(terrain, w.cx, w.cz, shownProgress, monuments));
-    }
-    if (riding) {
-      let remaining = 5;
-      for (const [key, { cx, cz }] of stationChunks) {
-        if (chunks.has(key) || pendingChunks.has(key)) continue;
-        if (chunkSource) {
-          if (chunkSource.outstanding() >= CHUNKS_IN_FLIGHT) break;
-          pendingChunks.add(key);
-          chunkSource.request(cx, cz);
-        } else {
-          add(key, buildChunk(terrain, cx, cz, shownProgress, monuments));
-          if (--remaining === 0) break;
+      chunkQueue = [...wanted.values()].sort((a, b) => a.distance - b.distance);
+      chunkCursor = 0;
+      for (const [key, chunk] of chunks) {
+        if (riding && stationChunks.has(key)) continue;
+        const [cx, cz] = key.split(",").map(Number) as [number, number];
+        if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > keep) {
+          scene.remove(chunk.object);
+          chunk.dispose();
+          chunks.delete(key);
+          pruneProgress = true;
         }
       }
     }
-    for (const [key, chunk] of chunks) {
-      if (riding && stationChunks.has(key)) continue;
-      const [cx, cz] = key.split(",").map(Number) as [number, number];
-      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > keep) {
-        scene.remove(chunk.object);
-        chunk.dispose();
-        chunks.delete(key);
+    if (chunkSource) {
+      const perFrame = quality.tier === "desktop" ? CHUNKS_MESHED_PER_FRAME : 1;
+      for (const arrived of chunkSource.take(perFrame)) {
+        const key = chunkKey(arrived.cx, arrived.cz);
+        pendingChunks.delete(key);
+        const wanted = Math.max(Math.abs(arrived.cx - pcx), Math.abs(arrived.cz - pcz)) <= keep || (riding && stationChunks.has(key));
+        if (wanted && !chunks.has(key)) addChunk(key, meshChunk(terrain, arrived.data, shownProgress));
+      }
+    }
+    if (chunkSource && chunks.size > 0) {
+      while (chunkCursor < chunkQueue.length && chunkSource.outstanding() < CHUNKS_IN_FLIGHT) {
+        const { key, cx, cz } = chunkQueue[chunkCursor++]!;
+        if (chunks.has(key) || pendingChunks.has(key)) continue;
+        pendingChunks.add(key);
+        chunkSource.request(cx, cz);
+      }
+    } else {
+      const first = chunks.size === 0;
+      if (first && quality.tier !== "desktop") {
+        // Build the ground that can enter the opening view. Build the offscreen margin later.
+        const halfWidth = VIEW_SIZE * aspect / 2 + CHUNK_SIZE * Math.SQRT1_2;
+        const halfHeight = VIEW_SIZE / 2 + CHUNK_SIZE / Math.sqrt(6) + 2;
+        for (const { key, cx, cz } of chunkQueue) {
+          const dx = (cx + 0.5) * CHUNK_SIZE - centre.x;
+          const dz = (cz + 0.5) * CHUNK_SIZE - centre.z;
+          if (Math.abs(dx - dz) * Math.SQRT1_2 > halfWidth || Math.abs(dx + dz) / Math.sqrt(6) > halfHeight) continue;
+          addChunk(key, buildChunk(terrain, cx, cz, shownProgress, monuments));
+        }
+        if (chunks.size > 0) return;
+      }
+      const budget = first ? chunkQueue.length
+        : quality.tier !== "desktop" ? 1 : zoom > 0 ? CHUNKS_PER_FRAME_WIDE : CHUNKS_PER_FRAME;
+      let built = 0;
+      while (chunkCursor < chunkQueue.length && built < budget) {
+        const { key, cx, cz } = chunkQueue[chunkCursor++]!;
+        if (chunks.has(key)) continue;
+        addChunk(key, buildChunk(terrain, cx, cz, shownProgress, monuments));
+        built++;
       }
     }
   }
 
   function streamShrines(centre: Point): void {
-    const here = world.regionAt(centre.x, centre.z).coord;
+    const regionAtCentre = world.regionAt(centre.x, centre.z);
+    if (regionAtCentre.id === lastShrineRegion) return;
+    lastShrineRegion = regionAtCentre.id;
+    const here = regionAtCentre.coord;
     const keep = new Set<string>();
     for (let dz = -SHRINE_RADIUS; dz <= SHRINE_RADIUS; dz++) {
       for (let dx = -SHRINE_RADIUS; dx <= SHRINE_RADIUS; dx++) {
@@ -417,11 +447,26 @@ export function createStage(
       scene.remove(shrine.group);
       disposeObject(shrine.group);
       shrines.delete(id);
+      pruneProgress = true;
     }
+  }
+
+  function pruneShownProgress(): void {
+    if (!pruneProgress) return;
+    pruneProgress = false;
+    const used = new Set(shrines.keys());
+    if (awakeningRegion) used.add(awakeningRegion);
+    for (const id of wakes?.keys() ?? []) used.add(id);
+    for (const id of railwayMesh ? railwayMesh.scenery.regionIds : []) used.add(id);
+    for (const chunk of chunks.values()) for (const id of chunk.regionIds) used.add(id);
+    for (const id of shown.keys()) if (!used.has(id)) shown.delete(id);
   }
 
   /** Moves drawn progress toward its target and recolours only what changed. */
   function updateProgress(dt: number): void {
+    const animated = awakeningRegion !== null || !!wakes?.size;
+    if (!animated && settledRestored === state!.restored) return;
+    let settled = !animated;
     const dirty = new Set<string>();
     if (awakeningRegion !== null) {
       const before = shown.get(awakeningRegion);
@@ -439,13 +484,16 @@ export function createStage(
       const goal = targetProgress(id);
       if (v === goal) continue;
       const step = QUICK_RATE * dt;
-      shown.set(id, v < goal ? Math.min(goal, v + step) : Math.max(goal, v - step));
+      const next = v < goal ? Math.min(goal, v + step) : Math.max(goal, v - step);
+      shown.set(id, next);
+      settled &&= next === goal;
       dirty.add(id);
     }
     if (railwayMesh && !railwayVitalityReady) {
       for (const id of railwayMesh.scenery.regionIds) dirty.add(id);
       railwayVitalityReady = true;
     }
+    settledRestored = settled ? state!.restored : undefined;
     if (dirty.size === 0) return;
     const originFor = wakes?.size ? wakeOf : undefined;
     railwayMesh?.scenery.applyVitality(shownProgress, dirty, originFor);
@@ -551,6 +599,8 @@ export function createStage(
     setQuality(choice) {
       qualityChoice = choice;
       quality = choice === "auto" ? renderQuality(device) : QUALITY_TIERS[choice];
+      sun.shadow.autoUpdate = quality.tier === "desktop";
+      sun.shadow.needsUpdate = true;
       renderer.setPixelRatio(startingPixelRatio(quality, device));
       if (sun.shadow.mapSize.x !== quality.shadowMapSize) {
         sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
@@ -569,6 +619,7 @@ export function createStage(
       renderer.setSize(w, h);
       appliedZoom = -1;
       appliedSize = -1;
+      sun.shadow.needsUpdate = true;
       fujiVista?.resize(aspect);
     },
     tick(dt) {
@@ -681,6 +732,7 @@ export function createStage(
       streamChunks(centre, Math.max(zoom, requestedZoom), riding);
       perfMark("streamChunks");
       streamShrines(centre);
+      pruneShownProgress();
       perfMark("streamShrines");
       updateProgress(dt);
       perfMark("updateProgress");
@@ -829,6 +881,12 @@ export function createStage(
       sun.position.set(target.x - 14, target.y + 27, target.z + 11);
       sun.target.position.set(target.x, target.y - 1, target.z);
       sun.target.updateMatrixWorld();
+      if (!sun.shadow.autoUpdate && (sun.shadow.needsUpdate || clock - lastShadowTime >= 1 / 30 - 0.001 ||
+          lastShadowTarget.distanceToSquared(target) > 16 || captureRequest)) {
+        sun.shadow.needsUpdate = true;
+        lastShadowTime = clock;
+        lastShadowTarget.copy(target);
+      }
       perfMark("cameraSetup");
       const glc = renderer.getContext() as WebGL2RenderingContext;
       perfGpuBegin(glc);

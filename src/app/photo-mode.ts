@@ -60,6 +60,8 @@ export interface PhotoModeOptions {
    */
   save?(name: string, blob: Blob): Promise<string | null>;
   messages(): Messages["photo"];
+  /** Whether touch is the device in use, so the hint describes gestures. */
+  touch(): boolean;
   /** A photo was saved: the game counts it. */
   onCaptured(landmarkId: string | undefined): void;
   /** Shows the camera's pitch, lens and so on in a corner, for sharing a view. */
@@ -90,6 +92,8 @@ const CSS = `
 .photo-open:hover{background:#fffaf0}
 .photo-open[hidden]{display:none}
 body:has(.map-zoom.alone) .photo-open{right:14px}
+/* Touch controls carry their own photo button. */
+.touch-device .photo-open{display:none}
 @media (pointer:coarse){.photo-open{width:42px;height:42px;bottom:60px}}
 .photo-mode canvas{touch-action:none}
 .photo-flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .5s ease-out}
@@ -100,10 +104,12 @@ body:has(.map-zoom.alone) .photo-open{right:14px}
 .photo-toast.on{opacity:1}
 .photo-hint{font-size:12px;letter-spacing:.02em;text-align:center;background:rgba(30,24,20,.62);padding:6px 14px;border-radius:14px}
 .photo-buttons{display:flex;gap:8px;pointer-events:auto}
-.photo-buttons button{font:inherit;font-size:13px;color:#fff;background:rgba(30,24,20,.72);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:8px 16px;cursor:pointer}
+.photo-buttons button{white-space:nowrap;font:inherit;font-size:13px;color:#fff;background:rgba(30,24,20,.72);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:8px 16px;cursor:pointer}
 .photo-buttons button:hover{background:rgba(60,48,40,.85)}
 .photo-buttons button.primary{background:#f2ede0;color:#2a201b;border-color:#f2ede0}
 .photo-buttons button.primary:hover{background:#fff}
+@media (pointer:coarse){.photo-buttons button{min-height:44px;font-size:14px}}
+@media (max-height:440px){.photo-bar{bottom:10px;gap:6px}.photo-hint{font-size:11px;padding:4px 12px}}
 `;
 
 export function createPhotoMode(container: HTMLElement, options: PhotoModeOptions): PhotoMode {
@@ -415,7 +421,7 @@ export function createPhotoMode(container: HTMLElement, options: PhotoModeOption
       }
       if (!active) return;
       const text = options.messages();
-      setText(hint, text.hint);
+      setText(hint, options.touch() ? text.hintTouch : text.hint);
       setText(shutter, text.capture);
       setText(traveller, hidden ? text.showTraveller : text.hideTraveller);
       setText(done, text.exit);

@@ -117,6 +117,8 @@ const CSS = `
   box-shadow:inset 0 0 0 4px #d7ab702c,0 4px 5px #36261988}
 .bp-pouch::before{content:"";position:absolute;inset:5px;border:1px dashed #e3bb7d9a;border-radius:inherit;pointer-events:none}
 .bp-pouch .bp-name{margin:0;transform:rotate(-3deg)}
+.bp-pouch .bp-stars{gap:7px;font-size:18px}
+.bp-pouch .bp-stars::before{font-size:22px}
 .bp-pouch .bp-lock{width:12px;height:13px;flex:none;border:1px solid #4a3321;border-radius:4px;transform:rotate(10deg);
   background:radial-gradient(ellipse at 50% 57%,#64472b 0 1px,transparent 2px),linear-gradient(140deg,#edc982,#a77842);box-shadow:0 1px 3px #372719}
 @media(max-width:560px){
@@ -124,6 +126,25 @@ const CSS = `
   .bp-flap{padding-inline:48px}
   .bp-x{right:8px}
   .bp-item{flex-basis:calc((100% - var(--gap)) / 2);max-width:160px}
+}
+/* Short landscape screens: a smaller flap and smaller tiles, so two rows of gear fit. */
+@media(max-height:440px){
+  .bp-pack{margin-top:6px}
+  .bp-pack::before{display:none}
+  .bp-card{max-height:calc(100dvh - 16px);padding:8px 10px}
+  .bp-flap{min-height:30px;padding:4px 48px 10px}
+  .bp-flap h2{font-size:26px}
+  .bp-flap h2:lang(ja){font-size:22px}
+  .bp-x{width:36px;height:36px;font-size:20px}
+  .bp-well{padding:10px 10px 12px}
+  .bp-grid{--gap:8px}
+  .bp-item{grid-template-rows:44px minmax(1.8em,auto) auto;padding:2px 4px 6px}
+  .bp-item::before{inset:30px 0 0}
+  .bp-item::after{inset:35px 4px 4px}
+  .bp-icon{width:min(100%,46px);height:44px}
+  .bp-icon svg{max-width:44px}
+  .bp-name{font-size:12px;padding:2px 4px 3px}
+  .bp-stars{font-size:12px}
 }
 @media(forced-colors:active){
   .bp-flap h2{text-shadow:none}

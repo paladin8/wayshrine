@@ -40,8 +40,8 @@ export function browserTraits(): DeviceTraits {
 
 export const QUALITY_TIERS: Readonly<Record<QualityTier, RenderQuality>> = {
   desktop: { tier: "desktop", maxPixelRatio: 2, minPixelRatio: 1, shadowMapSize: 2048 },
-  phone: { tier: "phone", maxPixelRatio: 1.5, minPixelRatio: 0.75, shadowMapSize: 1024 },
-  low: { tier: "low", maxPixelRatio: 1, minPixelRatio: 0.75, shadowMapSize: 1024 },
+  phone: { tier: "phone", maxPixelRatio: 1.25, minPixelRatio: 0.75, shadowMapSize: 1024 },
+  low: { tier: "low", maxPixelRatio: 1, minPixelRatio: 0.75, shadowMapSize: 512 },
 };
 
 export function renderQuality(device: DeviceTraits): RenderQuality {
@@ -91,7 +91,10 @@ export function createFrameGovernor(
   floor: number,
   apply: (pixelRatio: number) => void,
   minFps: () => number = () => MIN_FPS,
+  tier: QualityTier = "desktop",
 ) {
+  const warmup = tier === "desktop" ? WARMUP_MS : 2500;
+  const interval = tier === "desktop" ? WINDOW_MS : 1750;
   let current = start;
   let startedAt = 0;
   let slow = 0;
@@ -104,7 +107,7 @@ export function createFrameGovernor(
     frame(now: number): void {
       if (current <= floor) return;
       if (startedAt === 0) startedAt = now;
-      if (last === 0 || now - startedAt < WARMUP_MS) {
+      if (last === 0 || now - startedAt < warmup) {
         last = windowStart = now;
         return;
       }
@@ -113,7 +116,7 @@ export function createFrameGovernor(
       if (dt > HITCH_MS) return;
       frames++;
       busy += dt;
-      if (now - windowStart < WINDOW_MS) return;
+      if (now - windowStart < interval) return;
       const fps = (frames * 1000) / busy;
       slow = frames > 0 && fps < minFps() ? slow + 1 : 0;
       if (slow >= SLOW_WINDOWS) {

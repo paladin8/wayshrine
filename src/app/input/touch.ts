@@ -7,8 +7,8 @@ export interface TouchText {
   readonly rotate: string;
   readonly act: Readonly<Record<ActKind, string>>;
   readonly map: string;
-  readonly box: string;
   readonly overview: string;
+  readonly photo: string;
 }
 
 export interface TouchControls {
@@ -28,13 +28,20 @@ const CSS = `
 .tc{position:fixed;inset:0;pointer-events:none;z-index:5;font:600 15px/1 ${UI_FONT};color:#2a2424;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .tc[hidden]{display:none}
 .tc button{touch-action:none;-webkit-tap-highlight-color:transparent;pointer-events:auto}
-.tc-act{position:absolute;right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));min-width:96px;height:96px;padding:0 18px;border-radius:48px;border:2px solid #2a242433;background:#fffaf0e6;color:inherit;font:inherit;font-size:17px;box-shadow:0 2px 10px #0003}
+.tc-act{position:absolute;right:calc(84px + env(safe-area-inset-right,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));min-width:96px;height:96px;padding:0 18px;border-radius:48px;border:2px solid #2a242433;background:#fffaf0e6;color:inherit;font:inherit;font-size:17px;box-shadow:0 2px 10px #0003}
 .tc-act:active{background:#ffe6ad}
+/* The expanded map is centred; the map button closes it again, and the act button would sit on top of it. */
+body:has(.map.large) .tc-act{visibility:hidden}
 .tc-act[hidden]{display:none}
-.tc-side{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(140px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
-@media (orientation:landscape) and (max-height:360px),
-       (orientation:landscape) and (max-width:600px) and (max-height:404px){
-  .tc-side{top:calc(var(--hud-actions-top,14px) + 44px);bottom:auto;flex-direction:row}
+/* Map, overhead view and photo mode stack along the right edge; the corner minimap gives way to the map button. */
+.touch-device{--corner-map-size:0px}
+.touch-device .map.small{display:none}
+/* The settings button matches the touch buttons below it. */
+.touch-device .hud .gear{width:48px;height:48px;font-size:22px}
+.tc-side{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+/* Short landscape screens: the act button shrinks. */
+@media (orientation:landscape) and (max-height:440px){
+  .tc-act{min-width:80px;height:80px;padding:0 14px;border-radius:40px;font-size:16px}
 }
 .tc-small{min-width:48px;height:48px;padding:0 12px;border-radius:24px;border:1px solid #2a242433;background:#fffaf0d9;color:inherit;font:inherit;font-size:14px}
 .tc-small:active{background:#ffe6ad}
@@ -78,9 +85,9 @@ export function createTouchControls(container: HTMLElement, onAction: (action: A
     return b;
   };
   const mapButton = mk("map", "🗺");
-  const boxButton = mk("box", "拓");
   const overviewButton = mk("overview", "⌖");
-  side.append(mapButton, boxButton, overviewButton);
+  const photoButton = mk("photo", "📷");
+  side.append(mapButton, overviewButton, photoButton);
   actButton.addEventListener("click", () => onAction("act"));
   root.append(stick, side, actButton);
   const rotate = document.createElement("div");
@@ -162,8 +169,8 @@ export function createTouchControls(container: HTMLElement, onAction: (action: A
       actText = text.act;
       rotate.textContent = text.rotate;
       mapButton.setAttribute("aria-label", text.map);
-      boxButton.setAttribute("aria-label", text.box);
       overviewButton.setAttribute("aria-label", text.overview);
+      photoButton.setAttribute("aria-label", text.photo);
       if (!actButton.hidden && actButton.dataset.kind) actButton.textContent = text.act[actButton.dataset.kind as ActKind];
     },
     dispose() {

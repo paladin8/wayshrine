@@ -145,6 +145,7 @@ export const ja: Messages = {
   },
   photo: {
     hint: "ドラッグで回転 ・ 右ドラッグかWASDで移動（Shiftで速く） ・ スクロールでズーム ・ Q/Eでレンズ ・ Enterで写真を撮る ・ Escで終了",
+    hintTouch: "ドラッグで回転 ・ ピンチでズーム ・ 指二本で移動",
     capture: "写真を撮る",
     hideTraveller: "旅人を隠す",
     showTraveller: "旅人を表示",

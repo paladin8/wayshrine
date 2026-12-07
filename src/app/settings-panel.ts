@@ -34,7 +34,8 @@ const CSS = `
 .sp-overlay:lang(ja){--ts-font:"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;--ts-track:.14em;--ts-size:18px;font-style:normal;font-weight:400}
 .sp-overlay.open{display:flex}
 .sp-card{box-sizing:border-box;width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:40px 26px 38px;border:0;border-radius:6px;line-height:1.3;color:${INK};font-family:var(--ts-font);background:${WASHI_FIBRES},linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) top/100% 16px no-repeat,linear-gradient(#8a6a4a,#5a4030 55%,#3b2a1f) bottom/100% 16px no-repeat,linear-gradient(#f8f1e0,#f3e9d2);background-origin:border-box;box-shadow:0 18px 44px #2a1a1470,inset 0 0 0 1px #8a654033;outline:none}
-.sp-options .sp-card{height:100dvh;max-height:100dvh}
+.sp-options .sp-card{height:100dvh;max-height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:16px 0}
+.sp-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:24px 26px 22px;overscroll-behavior:contain}
 .sp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;background:linear-gradient(90deg,#0000,#5a443666 15%,#5a443666 85%,#0000) bottom/100% 1px no-repeat}
 .sp-head h2{margin:0;font:400 calc(var(--ts-size) + 4px)/1.2 var(--ts-font);letter-spacing:var(--ts-track)}
 .sp-card h3{margin:12px 0 6px;font:400 calc(var(--ts-size) - 3px)/1.2 var(--ts-font);letter-spacing:var(--ts-track);text-transform:none;opacity:.7;color:#a93a2f}
@@ -63,6 +64,22 @@ const CSS = `
 .sp-title-button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;margin-top:18px;text-align:center;padding:8px 10px;border:1px solid #5a443655;border-radius:4px;background:#fffaf0b0;font-family:var(--ts-font);letter-spacing:var(--ts-track);font-size:calc(var(--ts-size) - 2px);color:${INK}}
 .sp-title-button[hidden]{display:none}
 .sp-title-button+.sp-title-button{margin-top:8px}
+/* Short landscape screens: smaller type and tighter spacing, so the list gets most of the height. */
+@media (max-height:440px){
+  .sp-overlay{--ts-size:18px}
+  .sp-overlay:lang(ja){--ts-size:15px}
+  .sp-scroll{padding:12px 22px 10px}
+  .sp-head{margin-bottom:6px;padding-bottom:4px}
+  .sp-tabs{margin:2px 0 2px}
+  .sp-tab{padding:4px 8px}
+  .sp-card h3{margin:8px 0 4px}
+  .sp-row,.sp-check{margin:5px 0}
+  .sp-lang{padding:5px 10px}
+  .sp-howto p{line-height:1.35}
+  .sp-card .sp-controls dl+h3{margin-top:16px;padding-top:10px}
+  .sp-controls dl{font-size:14px;gap:4px 14px}
+  .sp-title-button{margin-top:10px;padding:6px 10px}
+}
 .sp-title-button:hover{background:#d96b5926;color:#a93a2f}
 `;
 
@@ -99,14 +116,16 @@ export function createSettingsPanel(
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
   card.tabIndex = -1;
+  // The card keeps the scroll rods; only this inner box scrolls, so content never runs over them.
+  const scroller = el("div", "sp-scroll", card);
 
-  const head = el("div", "sp-head", card);
+  const head = el("div", "sp-head", scroller);
   const title = el("h2", undefined, head);
   const closeButton = el("button", "sp-x", head);
   closeButton.type = "button";
   closeButton.textContent = "✕";
 
-  const tabs = el("div", "sp-tabs", card);
+  const tabs = el("div", "sp-tabs", scroller);
   tabs.setAttribute("role", "tablist");
   const tabSettings = el("button", "sp-tab", tabs);
   const tabControls = el("button", "sp-tab", tabs);
@@ -115,11 +134,11 @@ export function createSettingsPanel(
     tab.type = "button";
     tab.setAttribute("role", "tab");
   }
-  const controlsPane = el("div", "sp-controls", card);
+  const controlsPane = el("div", "sp-controls", scroller);
   controlsPane.hidden = true;
-  const photoPane = el("div", "sp-controls", card);
+  const photoPane = el("div", "sp-controls", scroller);
   photoPane.hidden = true;
-  const main = el("div", "sp-main", card);
+  const main = el("div", "sp-main", scroller);
   const panes = [[tabSettings, main], [tabControls, controlsPane], [tabPhoto, photoPane]] as const;
   const showTab = (shown: number): void => {
     panes.forEach(([tab, pane], i) => {

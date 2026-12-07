@@ -22,6 +22,19 @@ describe("planMonuments", () => {
     expect(new Set(plan.all.map((m) => m.id)).size).toBe(1000);
   });
 
+  it("finds the same nearest monuments across bucket boundaries", () => {
+    const probes: Array<[number, number, number]> = [[0, 0, 0], [-64, 32, 32], [32, -64, 48], [64, 0, Infinity]];
+    for (const { x, z } of plan.all.slice(0, 12)) probes.push([x, z, 34]);
+    for (const [x, z, radius] of probes) {
+      const expected = plan.all
+        .map((monument) => ({ monument, distance: Math.hypot(monument.x - x, monument.z - z) }))
+        .filter(({ distance }) => distance <= radius)
+        .sort((a, b) => a.distance - b.distance)
+        .map(({ monument }) => monument);
+      expect(plan.near(x, z, radius)).toEqual(expected);
+    }
+  });
+
   it("is deterministic", () => {
     const again = planMonuments(createTerrain(createWorld("monuments")), specs);
     expect(again.all).toEqual(plan.all);

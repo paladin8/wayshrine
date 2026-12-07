@@ -335,15 +335,44 @@ export function planMonuments(terrain: Terrain, specs: readonly MonumentSpec[]):
   const byId = new Map(all.map((m) => [m.id, m]));
   const byRegion = new Map<string, Monument[]>();
   for (const m of all) byRegion.set(m.regionId, [...(byRegion.get(m.regionId) ?? []), m]);
+  const cellSize = CHUNK_SIZE * 2;
+  const indexed = all.map((monument, order) => ({ monument, order }));
+  const buckets = new Map<string, Array<(typeof indexed)[number]>>();
+  for (const entry of indexed) {
+    const key = `${Math.floor(entry.monument.x / cellSize)},${Math.floor(entry.monument.z / cellSize)}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(entry);
+    else buckets.set(key, [entry]);
+  }
   return {
     all,
     byId: (id) => byId.get(id),
     inRegion: (id) => byRegion.get(id) ?? [],
-    near: (x, z, radius) =>
-      all
-        .map((m) => ({ m, d: Math.hypot(m.x - x, m.z - z) }))
-        .filter((e) => e.d <= radius)
-        .sort((a, b) => a.d - b.d)
-        .map((e) => e.m),
+    near(x, z, radius) {
+      if (!(radius >= 0)) return [];
+      const minX = Math.floor((x - radius) / cellSize);
+      const maxX = Math.floor((x + radius) / cellSize);
+      const minZ = Math.floor((z - radius) / cellSize);
+      const maxZ = Math.floor((z + radius) / cellSize);
+      const hits: Array<{ monument: Monument; order: number; distance: number }> = [];
+      const collect = (entries: readonly (typeof indexed)[number][]): void => {
+        for (const { monument, order } of entries) {
+          const distance = Math.hypot(monument.x - x, monument.z - z);
+          if (distance <= radius) hits.push({ monument, order, distance });
+        }
+      };
+      const cells = (maxX - minX + 1) * (maxZ - minZ + 1);
+      const safeGrid = Number.isSafeInteger(Math.max(Math.abs(minX), Math.abs(maxX), Math.abs(minZ), Math.abs(maxZ)));
+      if (!safeGrid || cells >= buckets.size) collect(indexed);
+      else {
+        for (let cz = minZ; cz <= maxZ; cz++) {
+          for (let cx = minX; cx <= maxX; cx++) {
+            const bucket = buckets.get(`${cx},${cz}`);
+            if (bucket) collect(bucket);
+          }
+        }
+      }
+      return hits.sort((a, b) => a.distance - b.distance || a.order - b.order).map(({ monument }) => monument);
+    },
   };
 }

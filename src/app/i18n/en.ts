@@ -150,6 +150,7 @@ export const en: Messages = {
   },
   photo: {
     hint: "Drag to orbit · Right-drag or WASD to move (Shift for faster) · Scroll to zoom · Q/E for the lens · Enter to take a photo · Esc to leave",
+    hintTouch: "Drag to orbit · Pinch to zoom · Two fingers to move",
     capture: "Take photo",
     hideTraveller: "Hide traveller",
     showTraveller: "Show traveller",
@@ -170,7 +171,7 @@ export const en: Messages = {
     skip: "Skip ride",
   },
   map: { expand: "M: open map", close: "M: close map", travel: "click a restored shrine to travel", zoom: "Zoom out (Z)",
-    touch: { expand: "Map · tap to open", close: "Map · tap to close", travel: "Tap a restored shrine to travel" },
+    touch: { expand: "Map button to open", close: "Map button to close", travel: "Tap a restored shrine to travel" },
     gamepad: { expand: "View · open map", close: "B · close map", travel: "Sticks · pan · LT/RT · zoom · A · travel" },
   },
   mapNeeds: (gear) => `requires ${gear.toLowerCase()}`,

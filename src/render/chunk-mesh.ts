@@ -1,4 +1,4 @@
-import { monumentsAroundChunk, type MonumentPlan, type Terrain } from "../world";
+import { monumentsAroundChunk, type Monument, type MonumentPlan, type Terrain } from "../world";
 import { biomeDetailData } from "./biome-details";
 import { propChunkData } from "./prop-mesh";
 import { meshTerrain, terrainChunkData, type TerrainData } from "./terrain-mesh";
@@ -14,8 +14,7 @@ export interface ChunkData {
   readonly details: MeshData | null;
 }
 
-export function buildChunkData(terrain: Terrain, cx: number, cz: number, monuments: MonumentPlan): ChunkData {
-  const nearby = monumentsAroundChunk(monuments, cx, cz);
+export function buildChunkData(terrain: Terrain, cx: number, cz: number, nearby: readonly Monument[]): ChunkData {
   return {
     terrain: terrainChunkData(terrain, cx, cz),
     props: propChunkData(terrain, cx, cz, nearby),
@@ -39,5 +38,5 @@ export function buildChunk(
   vitalityOf: (regionId: string) => number,
   monuments: MonumentPlan,
 ): VitalityMesh {
-  return meshChunk(terrain, buildChunkData(terrain, cx, cz, monuments), vitalityOf);
+  return meshChunk(terrain, buildChunkData(terrain, cx, cz, monumentsAroundChunk(monuments, cx, cz)), vitalityOf);
 }
