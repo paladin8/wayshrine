@@ -74,9 +74,10 @@ describe("settings", () => {
     expect(store.update({ muted: true }).muted).toBe(true);
   });
   it("keeps graphics presets and frame-rate caps it knows, and falls back to Auto and no cap", () => {
-    expect(defaultSettings()).toMatchObject({ graphics: "auto", frameRateCap: 0 });
+    expect(defaultSettings()).toMatchObject({ graphics: "auto", frameRateCap: "auto" });
     expect(parseSettings({ graphics: "low", frameRateCap: 60 })).toMatchObject({ graphics: "low", frameRateCap: 60 });
-    expect(parseSettings({ graphics: "ultra", frameRateCap: 45 })).toMatchObject({ graphics: "auto", frameRateCap: 0 });
-    expect(parseSettings({ graphics: "desktop", frameRateCap: "30" })).toMatchObject({ graphics: "desktop", frameRateCap: 0 });
+    expect(parseSettings({ graphics: "auto", frameRateCap: 0 }).frameRateCap).toBe(0);
+    expect(parseSettings({ graphics: "ultra", frameRateCap: 45 })).toMatchObject({ graphics: "auto", frameRateCap: "auto" });
+    expect(parseSettings({ graphics: "desktop", frameRateCap: "30" })).toMatchObject({ graphics: "desktop", frameRateCap: "auto" });
   });
 });

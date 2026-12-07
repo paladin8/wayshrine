@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFrameGovernor, createFrameLimiter, governorMinFps, renderQuality, startingPixelRatio, type DeviceTraits } from "./quality";
+import { createFrameGovernor, createFrameLimiter, frameRateLimit, governorMinFps, renderQuality, startingPixelRatio, type DeviceTraits } from "./quality";
 
 const desktop: DeviceTraits = { devicePixelRatio: 2, coarsePointer: false, cores: 8, memoryGb: 8 };
 const phone: DeviceTraits = { devicePixelRatio: 3, coarsePointer: true, cores: 8, memoryGb: 8 };
@@ -10,6 +10,10 @@ describe("renderQuality", () => {
     const q = renderQuality(desktop);
     expect(startingPixelRatio(q, desktop)).toBe(2);
     expect(q.shadowMapSize).toBe(2048);
+  });
+
+  it("starts a known low-memory desktop with the medium graphics budget", () => {
+    expect(renderQuality({ ...desktop, memoryGb: 4 }).tier).toBe("phone");
   });
 
   it("caps phones lower, and low-end phones lowest", () => {
@@ -73,6 +77,14 @@ describe("createFrameGovernor", () => {
 });
 
 describe("frame-rate cap", () => {
+  it("keeps automatic touch frame rates within the device budget", () => {
+    expect(frameRateLimit("auto", desktop)).toBe(0);
+    expect(frameRateLimit("auto", phone)).toBe(60);
+    expect(frameRateLimit("auto", lowPhone)).toBe(30);
+    expect(frameRateLimit(120, lowPhone)).toBe(120);
+    expect(frameRateLimit(0, lowPhone)).toBe(0);
+  });
+
   /** Frames drawn in `seconds` on a display refreshing at `hz` (with a little timestamp jitter) under `cap`. */
   const drawn = (hz: number, cap: number, seconds = 10): number => {
     const limiter = createFrameLimiter(cap);

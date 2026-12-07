@@ -5,6 +5,7 @@ import type { Obstacle } from "../world";
 import { appendAnimalObstacles } from "./animal-collision";
 import { createAnimalModels, type AnimalKind, type AnimalModel } from "./animal-models";
 import { disposeObject } from "./dispose";
+import { batchLandmarkMeshes } from "./landmark-batches";
 import { buildMatsushimaLanterns } from "./floating-lanterns";
 import { extractPuffs, type Puffs } from "./landmark-effects";
 import type { ShrineMesh } from "./shrine-mesh";
@@ -257,15 +258,21 @@ export function buildLandmark(id: string, paint?: GroundPaint): ShrineMesh {
       "",
       (gltf) => {
         // The landmark may have been streamed out again while the file was loading.
-        if (!group.parent) return;
+        if (!group.parent) {
+          disposeObject(gltf.scene);
+          return;
+        }
         group.remove(stand.group);
+        disposeObject(stand.group);
         group.add(gltf.scene);
         // Steam and smoke are pulled out first, so they are not tinted with the rest of the model.
         puffs = extractPuffs(gltf.scene, id);
         if (paint) painted = paintGround(gltf.scene, paint);
         const replacement = replaceLandmarkAnimals(gltf.scene);
         animals = replacement.animals;
-        model = adopt(gltf.scene, new Set(animals.map(animal => animal.anchor)), id);
+        const anchors = animals.map(animal => animal.anchor);
+        model = adopt(gltf.scene, new Set(anchors), id);
+        batchLandmarkMeshes(gltf.scene, [...anchors, ...puffs?.moving ?? []], gltf.animations);
         if (gltf.animations.length) {
           mixer = new THREE.AnimationMixer(gltf.scene);
           for (const clip of gltf.animations) {

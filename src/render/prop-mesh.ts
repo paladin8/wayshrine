@@ -137,7 +137,25 @@ const SWAY_HEIGHT: Partial<Record<PropKind, number>> = {
   pine: 1.7,
 };
 
-function addProp(builder: VitalityBuilder, p: Prop, biome: Biome): void {
+const distantParts = new WeakMap<Part[], readonly Part[]>();
+const scaledSize = new THREE.Vector3();
+
+/** Keep the trunk and major masses in distant trees and buildings. */
+function silhouette(parts: Part[]): readonly Part[] {
+  let coarse = distantParts.get(parts);
+  if (!coarse) {
+    const sizes = parts.map(({ geometry, matrix }) => {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      return scaledSize.setFromMatrixScale(matrix).length() * geometry.boundingSphere!.radius;
+    });
+    const cutoff = Math.max(...sizes) * 0.32;
+    coarse = parts.filter((_, i) => i === 0 || sizes[i]! >= cutoff);
+    distantParts.set(parts, coarse);
+  }
+  return coarse;
+}
+
+function addProp(builder: VitalityBuilder, p: Prop, biome: Biome, reduced: boolean): void {
   const look = vegetationLook(biome, p.kind, p.family ?? p.variant) ?? biomePropLook(biome, p.kind);
   const height = vegetationHeight(look) ?? (look === "cedar" ? 4.2 : look === "cattail" ? 1 : SWAY_HEIGHT[p.kind]);
   const motion = height ? {
@@ -149,7 +167,9 @@ function addProp(builder: VitalityBuilder, p: Prop, biome: Biome): void {
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.rotation),
     new THREE.Vector3(p.scale, p.scale, p.scale),
   );
-  for (const [i, part] of cachedParts(p.kind, look, p.variant).entries()) {
+  const parts = cachedParts(p.kind, look, p.variant);
+  const draw = reduced ? silhouette(parts) : parts;
+  for (const [i, part] of draw.entries()) {
     instance.multiplyMatrices(place, part.matrix);
     const color = scratchColor.set(part.color).offsetHSL(0, 0, (p.variant - 0.5) * 0.08);
     const cherryBlossom = p.kind === "cherry" && biome === "snow" && i > 0;
@@ -180,14 +200,18 @@ export function propChunkData(
   cx: number,
   cz: number,
   monuments: readonly Monument[] = [],
+  reduced = false,
 ): MeshData | null {
   const builder = new VitalityBuilder((id) => waveOriginOf(terrain.world.regionById(id)));
   const clearings = monuments.map((m) => ({ x: m.x, z: m.z, radius: MONUMENT_CLEARING }));
-  for (const p of propsInChunk(terrain, cx, cz, clearings)) addProp(builder, p, terrain.world.regionById(p.regionId).biome);
+  for (const p of propsInChunk(terrain, cx, cz, clearings)) {
+    if (reduced && p.kind === "flower") continue;
+    addProp(builder, p, terrain.world.regionById(p.regionId).biome, reduced);
+  }
   for (const m of monuments) {
     if (Math.floor(m.x / CHUNK_SIZE) === cx && Math.floor(m.z / CHUNK_SIZE) === cz) addMonument(builder, m);
   }
-  return builder.finish();
+  return builder.finish(!reduced);
 }
 
 /** The scenery of one chunk, or null if it has none. */

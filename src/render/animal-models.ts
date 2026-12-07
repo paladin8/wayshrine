@@ -69,13 +69,17 @@ export function createAnimalModels() {
   blade.computeVertexNormals();
   const materials = new Map<number, THREE.MeshStandardMaterial>();
 
-  function mesh(parent: THREE.Group, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, geometry: THREE.BufferGeometry = body): THREE.Mesh {
+  function coatMaterial(color: number): THREE.MeshStandardMaterial {
     let material = materials.get(color);
     if (!material) {
       material = new THREE.MeshStandardMaterial({ color, flatShading: true, side: THREE.DoubleSide });
       materials.set(color, material);
     }
-    const piece = new THREE.Mesh(geometry, material);
+    return material;
+  }
+
+  function mesh(parent: THREE.Group, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, geometry: THREE.BufferGeometry = body): THREE.Mesh {
+    const piece = new THREE.Mesh(geometry, coatMaterial(color));
     piece.position.set(x, y, z);
     piece.scale.set(sx, sy, sz);
     piece.castShadow = true;
@@ -111,11 +115,20 @@ export function createAnimalModels() {
     mesh(trunk, back, 0, depth * 0.16, 0, width, depth, length, softBody);
     mesh(trunk, belly, 0, -depth * 0.37, 0.07, width * 0.87, depth * 0.63, length * 0.72);
     if (deer) {
+      // All eight spots share the rigid trunk pivot and can move in a single draw.
+      const spots = new THREE.InstancedMesh(body, coatMaterial(belly), 8);
+      const transform = new THREE.Object3D();
+      transform.scale.set(0.032, 0.040, 0.038);
+      let index = 0;
       for (const side of [-1, 1]) {
         for (let i = 0; i < 4; i++) {
-          mesh(trunk, belly, side * (0.176 - i * 0.007), 0.17 + (i % 2) * 0.055, -0.32 + i * 0.15, 0.032, 0.040, 0.038);
+          transform.position.set(side * (0.176 - i * 0.007), 0.17 + (i % 2) * 0.055, -0.32 + i * 0.15);
+          transform.updateMatrix();
+          spots.setMatrixAt(index++, transform.matrix);
         }
       }
+      spots.castShadow = true;
+      trunk.add(spots);
     }
     const neck = pivot(trunk, 0, depth * 0.32, length * 0.61);
     const headY = tall ? (deer ? 0.54 : 0.37) : 0.22;

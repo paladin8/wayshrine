@@ -18,8 +18,12 @@ export interface Region {
   readonly landmark: Landmark | null;
 }
 
+export type WorldPlan = ReturnType<typeof planRegions>;
+
 export interface World {
   readonly seed: string;
+  /** Deterministic landmark placements and biome overrides, transferable between threads. */
+  readonly plan: WorldPlan;
   region(rx: number, rz: number): Region;
   regionById(id: string): Region;
   /** The region containing a world-space point, with gently bent boundaries. */
@@ -90,7 +94,7 @@ function pickBiome(rng: Rng, d: number): Biome {
  * The macro structure of a world: a pure function of the seed.
  * Regions are memoised, so repeated lookups are cheap.
  */
-export function createWorld(seed: string, layout: LandmarkLayout = "graded"): World {
+export function createWorld(seed: string, layout: LandmarkLayout = "graded", prepared?: WorldPlan): World {
   const root = createRng(seed);
   const cache = new Map<string, Region>();
   const ambientCache = new Map<string, Biome>();
@@ -203,7 +207,7 @@ export function createWorld(seed: string, layout: LandmarkLayout = "graded"): Wo
     }
   }
 
-  let plan: ReturnType<typeof planRegions> | null = null;
+  let plan = prepared;
   const regionPlan = () => (plan ??= planRegions(seed, ambient, layout, layout === "graded" ? nearbyBiomes : undefined));
 
   // Region lookups sit under every tile and prop query, so the common hit avoids building the id string.
@@ -288,6 +292,7 @@ export function createWorld(seed: string, layout: LandmarkLayout = "graded"): Wo
 
   return {
     seed,
+    get plan() { return regionPlan(); },
     region,
     regionAt,
     regionById,

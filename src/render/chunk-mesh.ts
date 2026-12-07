@@ -9,16 +9,18 @@ import { combine, meshFromData, type MeshData, type VitalityMesh } from "./vital
  * chunk's coordinates, so it can be built on a worker thread and handed back without copying.
  */
 export interface ChunkData {
+  readonly reduced: boolean;
   readonly terrain: TerrainData;
   readonly props: MeshData | null;
   readonly details: MeshData | null;
 }
 
-export function buildChunkData(terrain: Terrain, cx: number, cz: number, nearby: readonly Monument[]): ChunkData {
+export function buildChunkData(terrain: Terrain, cx: number, cz: number, nearby: readonly Monument[], reduced = false): ChunkData {
   return {
+    reduced,
     terrain: terrainChunkData(terrain, cx, cz),
-    props: propChunkData(terrain, cx, cz, nearby),
-    details: biomeDetailData(terrain, cx, cz, nearby),
+    props: propChunkData(terrain, cx, cz, nearby, reduced),
+    details: reduced ? null : biomeDetailData(terrain, cx, cz, nearby),
   };
 }
 
@@ -37,6 +39,7 @@ export function buildChunk(
   cz: number,
   vitalityOf: (regionId: string) => number,
   monuments: MonumentPlan,
+  reduced = false,
 ): VitalityMesh {
-  return meshChunk(terrain, buildChunkData(terrain, cx, cz, monumentsAroundChunk(monuments, cx, cz)), vitalityOf);
+  return meshChunk(terrain, buildChunkData(terrain, cx, cz, monumentsAroundChunk(monuments, cx, cz), reduced), vitalityOf);
 }

@@ -283,6 +283,7 @@ export const en: Messages = {
     graphics: "Graphics",
     graphicsChoices: { auto: "Auto", low: "Low", phone: "Medium", desktop: "High" },
     frameRateCap: "Frame rate limit",
+    frameRateAuto: "Auto",
     frameRateOff: "Off",
     fps: (fps) => `${fps} fps`,
     leaveWithoutSaving: "Leave without saving",

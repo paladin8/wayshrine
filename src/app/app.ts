@@ -68,9 +68,9 @@ import {
   type SaveData,
 } from "../game";
 import { COMPLETION_TRACK, createCuePlayer, createMusic, FINAL_MUSIC, FUJI_RIDE_TRACK, MUSIC_SETS, musicSetFor, nextTheme, unlockedThemes, type CueId, type Music, type MusicSet, type TrackId, type Transition } from "../audio";
-import { createChunkSource, createFrameLimiter, createStage, perfBegin, perfMark, perfEnd } from "../render";
+import { browserTraits, prepareChunkSource, createFrameLimiter, frameRateLimit, createStage, perfBegin, perfMark, perfEnd } from "../render";
 import { monumentSpecs } from "../content";
-import { CAPABILITY_THRESHOLDS, PILGRIMS_WAKE_STARS, capabilitiesForCount, createObstacles, createTerrain, createWorld, fujiRailway, ginzanStream, ginzanWarmth, planMonuments, railPoint, standPoint, type Biome, type Capability, type Obstacles, type Point, type Region, type World } from "../world";
+import { CAPABILITY_THRESHOLDS, PILGRIMS_WAKE_STARS, capabilitiesForCount, createObstacles, createTerrain, createWorld, fujiRailway, ginzanStream, ginzanWarmth, planMonuments, railPoint, standPoint, type Biome, type Capability, type Obstacles, type Point, type Region } from "../world";
 import { createDebugPanel } from "./debug";
 import { createHud } from "./hud";
 import { messagesFor, type Messages } from "./i18n";
@@ -209,21 +209,20 @@ function createSaveNotice(container: HTMLElement, settings: SettingsStore) {
   };
 }
 
-function loadGame(saves: SaveStore, slot: SaveSlot): { raw: string | null; state: GameState; world: World } {
+function loadGame(saves: SaveStore, slot: SaveSlot): { raw: string | null; data: SaveData | null } {
   const raw = saves.read(slot.id);
-  const world = createWorld(slot.seed);
   if (raw === null) {
     if (slot.restored > 0) throw new Error("Missing journey body");
-    return { raw, state: newGame(slot.seed), world };
+    return { raw, data: null };
   }
   const data = JSON.parse(raw) as SaveData;
   const strings = (value: unknown): boolean => Array.isArray(value) && value.every((item) => typeof item === "string");
-  if (data?.seed !== slot.seed || !strings(data.restored)
+  if (data?.seed !== slot.seed || ![1, 2, 3, 4, 5].includes(data.v) || !strings(data.restored)
     || (data.v >= 2 && !strings((data as Extract<SaveData, { explored: unknown }>).explored))
     || (data.v >= 3 && !strings((data as Extract<SaveData, { collected: unknown }>).collected))) {
     throw new Error("Invalid journey body");
   }
-  return { raw, state: deserialize(data, world), world };
+  return { raw, data };
 }
 
 /** How often the player's position is written to the save. */
@@ -291,16 +290,24 @@ export async function startApp(container: HTMLElement): Promise<void> {
       return false;
     }
   };
-  const play = (slot: SaveSlot, isNew: boolean): void => {
-    const loaded = isNew ? { raw: null, state: newGame(slot.seed), world: createWorld(slot.seed) } : prepared!;
-    saveBeforeClose = startGame(container, slot, settings, saves, music, isNew, loaded, notify, !!(cloud || local), reportAchievements, cloud?.flush);
+  const play = async (slot: SaveSlot, isNew: boolean): Promise<void> => {
+    const loaded = isNew ? { raw: null, data: null } : prepared!;
+    const loading = document.createElement("p");
+    loading.setAttribute("role", "status");
+    loading.textContent = messagesFor(settings.get().language).title.loading;
+    loading.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;color:#332419;margin:0";
+    container.appendChild(loading);
+    try {
+      saveBeforeClose = await startGame(container, slot, settings, saves, music, isNew, loaded, notify, !!(cloud || local), reportAchievements, cloud?.flush);
+    } finally {
+      loading.remove();
+    }
   };
   if (seed !== null) {
     const slot = saves.forSeed(seed);
     const isNew = !saves.list().some((saved) => saved.id === slot.id);
     if (isNew || canLoad(slot)) {
-      play(slot, isNew);
-      return;
+      return play(slot, isNew);
     }
     const url = new URL(window.location.href);
     url.searchParams.delete("seed");
@@ -309,24 +316,32 @@ export async function startApp(container: HTMLElement): Promise<void> {
   const title = createTitleScreen(container, { saves, settings, music, canLoad, onSaveError: () => notify("write"), flushSaves: cloud?.flush });
   void title.chosen.then(({ slot, isNew }) => {
     title.destroy();
-    play(slot, isNew);
+    return play(slot, isNew);
   });
 }
 
 /** Browser wiring: input, the game loop, the HUD and saving. */
-function startGame(
+async function startGame(
   container: HTMLElement, slot: SaveSlot, settings: SettingsStore, saves: SaveStore, music: Music, isNew: boolean,
   loaded: ReturnType<typeof loadGame>, notify: (notice?: SaveNotice) => void, durable: boolean,
   reportAchievements?: (ids: readonly string[]) => void,
   flushSaves?: () => Promise<void>,
-): () => Promise<boolean> {
+): Promise<() => Promise<boolean>> {
   const params = new URLSearchParams(window.location.search);
-  const world = loaded.world;
+  const prepared = await prepareChunkSource(slot.seed, monumentSpecs);
+  const world = createWorld(slot.seed, "graded", prepared?.plan);
   const terrain = createTerrain(world);
   const railway = fujiRailway(world);
   const ginzan = ginzanStream(world);
   const debug = params.has("debug");
-  const monuments = planMonuments(terrain, monumentSpecs);
+  const monuments = prepared?.monuments ?? planMonuments(terrain, monumentSpecs);
+  let state = loaded.data ? deserialize(loaded.data, world) : newGame(world.seed);
+  const savedPosition = saves.readPosition(slot.id);
+  let pos = savedPosition ? safePosition(terrain, capabilitiesOf(state, world), savedPosition) : startPosition(terrain);
+  const deviceTraits = browserTraits();
+  if (prepared && deviceTraits.coarsePointer) {
+    await prepared.source.warmOpening(pos, window.innerWidth / Math.max(1, window.innerHeight));
+  }
   const sceneryObstacles = createObstacles(terrain, monuments);
   const cues = createCuePlayer();
   const playShrineTravel = (): void => cues.play("shrine-travel");
@@ -336,7 +351,7 @@ function startGame(
       if (audible) cues.play("haiku-cicadas", 1.1);
       else cues.stop("haiku-cicadas", 1.35);
     },
-  }, railway, createChunkSource(world.seed, monuments));
+  }, railway, prepared?.source ?? null);
   const obstacles: Obstacles = {
     near(x, z, reach) {
       const nearby = sceneryObstacles.near(x, z, reach);
@@ -374,7 +389,6 @@ function startGame(
   applyAudio();
   settings.subscribe(applyAudio);
 
-  let state = loaded.state;
   let savedBody = loaded.raw;
   let saveConflict = false;
   const reported = new Set<string>();
@@ -447,8 +461,6 @@ function startGame(
   let nearName = 0;
   /** The landmark whose name is shown (or fading out) near the player. */
   let nearNameId: string | null = null;
-  const savedPosition = saves.readPosition(slot.id);
-  let pos: Point = savedPosition ? safePosition(terrain, capabilitiesOf(state, world), savedPosition) : startPosition(terrain);
   let savedAt: Point = pos;
   let positionTimer = 0;
   let playtimeSince = document.hidden ? null : performance.now();
@@ -1178,13 +1190,14 @@ function startGame(
   // Graphics preset and frame-rate cap from Options. The game loop skips animation frames to hold the cap.
   const frameLimiter = createFrameLimiter();
   let appliedGraphics: Settings["graphics"] | null = null;
-  let appliedCap: number | null = null;
+  let appliedCap: Settings["frameRateCap"] | null = null;
   const applyGraphics = (s: Settings): void => {
     if (s.graphics !== appliedGraphics) stage.setQuality((appliedGraphics = s.graphics));
     if (s.frameRateCap !== appliedCap) {
       appliedCap = s.frameRateCap;
-      stage.setFrameRateCap(s.frameRateCap);
-      frameLimiter.setCap(s.frameRateCap);
+      const fps = frameRateLimit(s.frameRateCap, deviceTraits);
+      stage.setFrameRateCap(fps);
+      frameLimiter.setCap(fps);
     }
   };
   applyGraphics(settings.get());

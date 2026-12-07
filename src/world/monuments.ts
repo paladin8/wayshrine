@@ -332,6 +332,11 @@ export function planMonuments(terrain: Terrain, specs: readonly MonumentSpec[]):
     };
   });
 
+  return indexMonuments(all);
+}
+
+/** Rebuilds the query index around placements generated in a worker. */
+export function indexMonuments(all: readonly Monument[]): MonumentPlan {
   const byId = new Map(all.map((m) => [m.id, m]));
   const byRegion = new Map<string, Monument[]>();
   for (const m of all) byRegion.set(m.regionId, [...(byRegion.get(m.regionId) ?? []), m]);

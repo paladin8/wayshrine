@@ -145,6 +145,7 @@ export interface Messages {
     readonly graphicsChoices: Readonly<Record<"auto" | "low" | "phone" | "desktop", string>>;
     readonly frameRateCap: string;
     /** The no-cap choice of the frame-rate limit. */
+    readonly frameRateAuto: string;
     readonly frameRateOff: string;
     readonly fps: (fps: number) => string;
     readonly leaveWithoutSaving: string;

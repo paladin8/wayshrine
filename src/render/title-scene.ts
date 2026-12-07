@@ -5,7 +5,7 @@ import { HOKORA_SETBACK } from "../world";
 import { buildCharacter, type Character, type CharacterVariant } from "./character";
 import { buildHokora } from "./shrine-mesh";
 import {
-  browserTraits, createFrameGovernor, createFrameLimiter, governorMinFps, QUALITY_TIERS, renderQuality, startingPixelRatio,
+  browserTraits, createFrameGovernor, createFrameLimiter, frameRateLimit, governorMinFps, QUALITY_TIERS, renderQuality, startingPixelRatio,
   type QualityChoice, type RenderQuality,
 } from "./quality";
 
@@ -24,7 +24,7 @@ export interface TitleScene {
   /** Applies a graphics preset from Options. */
   setGraphics(choice: QualityChoice): void;
   /** Applies a frame-rate cap from Options (0 for none). */
-  setFrameRateCap(fps: number): void;
+  setFrameRateCap(fps: number | "auto"): void;
   destroy(): void;
 }
 
@@ -36,7 +36,7 @@ export interface TitleSceneOptions {
   /** The graphics preset from Options. */
   readonly graphics: QualityChoice;
   /** Frame-rate cap from Options; 0 for none. */
-  readonly frameRateCap: number;
+  readonly frameRateCap: number | "auto";
 }
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/title/title.glb`;
@@ -72,7 +72,7 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
   const tierFor = (choice: QualityChoice): RenderQuality => (choice === "auto" ? renderQuality(device) : QUALITY_TIERS[choice]);
   let graphicsChoice = graphics;
   let quality = tierFor(graphicsChoice);
-  let cap = frameRateCap;
+  let cap = frameRateLimit(frameRateCap, device);
   const limiter = createFrameLimiter(cap);
   renderer.setPixelRatio(startingPixelRatio(quality, device));
   renderer.shadowMap.enabled = true;
@@ -632,8 +632,8 @@ export function createTitleScene(container: HTMLElement, { reducedMotion, charac
       if (reducedMotion && loaded) draw(clock);
     },
     setFrameRateCap(fps) {
-      cap = fps;
-      limiter.setCap(fps);
+      cap = frameRateLimit(fps, device);
+      limiter.setCap(cap);
       governor?.reset();
     },
     destroy() {

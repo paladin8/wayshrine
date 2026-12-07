@@ -119,6 +119,8 @@ interface Cluster {
 }
 
 export interface Puffs {
+  /** Runtime effects whose transforms must remain separate from static mesh batches. */
+  readonly moving: readonly THREE.Object3D[];
   /** Moves everything to `time` (seconds). `life` in [0, 1] is the landmark's vitality: dormant places are still. */
   update(time: number, life: number): void;
 }
@@ -369,6 +371,7 @@ export function extractPuffs(root: THREE.Object3D, id = ""): Puffs | null {
 
   let last = 0;
   return {
+    moving: [...riders.map(({ object }) => object), ...clusters.flatMap(({ puffs }) => puffs.map(({ mesh }) => mesh))],
     update(time, life) {
       const dt = Math.max(0, Math.min(0.25, time - last));
       last = time;

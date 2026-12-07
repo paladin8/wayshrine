@@ -277,7 +277,7 @@ export function createSettingsPanel(
     }
     setText(frameRate.label, t.frameRateCap);
     for (const [cap, b] of frameRate.buttons) {
-      setText(b, cap === 0 ? t.frameRateOff : t.fps(cap));
+      setText(b, cap === "auto" ? t.frameRateAuto : cap === 0 ? t.frameRateOff : t.fps(cap));
       b.setAttribute("aria-pressed", String(cap === s.frameRateCap));
     }
     setText(characterHeading, t.character);

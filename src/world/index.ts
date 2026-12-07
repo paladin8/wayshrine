@@ -3,7 +3,7 @@ export type { Biome, Capability } from "./terrain";
 export { REGION_REACH, REGION_SIZE, neighborsOf, parseRegionId, regionId } from "./coords";
 export type { Point, RegionCoord } from "./coords";
 export { createWorld } from "./world";
-export type { Region, World } from "./world";
+export type { Region, World, WorldPlan } from "./world";
 export { LANDMARK_TOTAL, greedyProgress, reachableRegions } from "./progression";
 export { reachableCoords } from "./reach";
 export {
@@ -35,7 +35,7 @@ export { CHUNK_SIZE, PLATEAU_RADIUS, createTerrain, landmarkWaterLevel, plateauB
 export type { Terrain, Tile } from "./terrain-grid";
 export { FOLIAGE_DENSITY, PROP_KINDS, SHRINE_CLEARING_RADIUS, propsInChunk } from "./props";
 export type { Prop, PropKind } from "./props";
-export { MONUMENT_CLEARING, MONUMENT_EDGE_MARGIN, monumentsAroundChunk, planMonuments } from "./monuments";
+export { MONUMENT_CLEARING, MONUMENT_EDGE_MARGIN, monumentsAroundChunk, indexMonuments, planMonuments } from "./monuments";
 export type { HaikuSceneKind, Monument, MonumentPlan, MonumentSpec } from "./monuments";
 export { SHRINE_PILLAR_OFFSET, createObstacles } from "./obstacles";
 export type { Obstacle, Obstacles } from "./obstacles";

@@ -278,6 +278,7 @@ export const ja: Messages = {
     graphics: "グラフィック",
     graphicsChoices: { auto: "自動", low: "低", phone: "中", desktop: "高" },
     frameRateCap: "フレームレート上限",
+    frameRateAuto: "自動",
     frameRateOff: "なし",
     fps: (fps) => `${fps} fps`,
     keepPlaying: "旅を続ける",

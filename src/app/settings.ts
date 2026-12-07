@@ -16,7 +16,7 @@ export interface Settings {
   readonly character: CharacterChoice;
   /** Graphics preset: "auto" detects the device and lowers resolution if it struggles; the rest are fixed. */
   readonly graphics: QualityChoice;
-  /** Frames per second to hold to; 0 follows the display's refresh rate. */
+  /** Frames per second to hold to; Auto chooses by device, and 0 follows the display. */
   readonly frameRateCap: FrameRateCap;
 }
 
@@ -25,7 +25,7 @@ export const GRAPHICS_CHOICES: readonly QualityChoice[] = ["auto", "low", "phone
 const isGraphics = (v: unknown): v is QualityChoice => GRAPHICS_CHOICES.includes(v as QualityChoice);
 
 /** Frame-rate caps offered in Options. 0 means no cap. */
-export const FRAME_RATE_CAPS = [0, 30, 60, 120] as const;
+export const FRAME_RATE_CAPS = ["auto", 0, 30, 60, 120] as const;
 export type FrameRateCap = (typeof FRAME_RATE_CAPS)[number];
 const isFrameRateCap = (v: unknown): v is FrameRateCap => FRAME_RATE_CAPS.includes(v as FrameRateCap);
 
@@ -45,7 +45,7 @@ export function defaultSettings(preferredLanguages: readonly string[] = []): Set
     language: detectLocale(preferredLanguages),
     character: "female",
     graphics: "auto",
-    frameRateCap: 0,
+    frameRateCap: "auto",
   };
 }
 

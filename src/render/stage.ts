@@ -25,7 +25,7 @@ import { biomeArt } from "./biome-art";
 import { createLargeWildlife } from "./large-wildlife";
 import { buildShrine, type ShrineMesh } from "./shrine-mesh";
 import { setLifeTime, type VitalityMesh } from "./vitality-mesh";
-import type { ChunkSource } from "./chunk-source";
+import { inOpeningView, LOAD_RADIUS, type ChunkSource } from "./chunk-source";
 import { createZoomCut } from "./motion";
 import { createBackdrop } from "./backdrop";
 import {
@@ -39,7 +39,6 @@ const VIEW_SIZE = 16;
 const SHRINE_SHIMMER_SECONDS = 0.48;
 const WIDE_VIEW_SIZE = 62;
 /** Chunks kept loaded around the camera: enough to cover the view, more when pulled back. */
-const LOAD_RADIUS = 2;
 const EXTRA_LOAD_RADIUS = 3;
 const CHUNKS_PER_FRAME = 2;
 const CHUNKS_PER_FRAME_WIDE = 8;
@@ -248,11 +247,7 @@ export function createStage(
   const backdrop = createBackdrop(world.seed, PHOTO_HAZE);
   scene.add(backdrop.root);
   const fujiVista = railway ? createFujiVista() : null;
-  const railwayMesh = railway && buildFujiTrain(railway, terrain);
-  if (railwayMesh) {
-    railwayMesh.root.visible = false;
-    scene.add(railwayMesh.root);
-  }
+  let railwayMesh: ReturnType<typeof buildFujiTrain> | undefined;
   let railwayVitalityReady = false;
   let wasRiding = false;
   let wasAtWindow = false;
@@ -297,6 +292,16 @@ export function createStage(
   let awakeningProgress = 0;
   let wakes: StageView["wakes"];
   let settledRestored: GameState["restored"] | undefined;
+
+  function prepareRailway(): void {
+    if (!railway || railwayMesh) return;
+    railwayMesh = buildFujiTrain(railway, terrain);
+    railwayMesh.root.visible = false;
+    scene.add(railwayMesh.root);
+    // A railway that loaded after the world settled still needs its initial vitality.
+    settledRestored = undefined;
+  }
+
   const wakeOf = (id: string) => wakes?.get(id);
   let clock = 0;
   let playerY = 1;
@@ -333,13 +338,21 @@ export function createStage(
   }
 
   const pendingChunks = new Set<string>();
+  const reducedChunks = new Set<string>();
   let chunkWindow = "";
-  let chunkQueue: Array<{ cx: number; cz: number; key: string; distance: number }> = [];
+  let chunkQueue: Array<{ cx: number; cz: number; key: string; distance: number; reduced: boolean }> = [];
   let chunkCursor = 0;
   let lastShrineRegion = "";
   let pruneProgress = false;
 
-  function addChunk(key: string, mesh: VitalityMesh): void {
+  function addChunk(key: string, mesh: VitalityMesh, reduced = false): void {
+    const previous = chunks.get(key);
+    if (previous) {
+      scene.remove(previous.object);
+      previous.dispose();
+    }
+    if (reduced) reducedChunks.add(key);
+    else reducedChunks.delete(key);
     chunks.set(key, mesh);
     scene.add(mesh.object);
   }
@@ -350,19 +363,24 @@ export function createStage(
     const pcz = Math.floor(centre.z / CHUNK_SIZE);
     // Keep a margin on phones, but release wide-view geometry once it is no longer nearby.
     const keep = quality.tier === "desktop" ? LOAD_RADIUS + EXTRA_LOAD_RADIUS + 1 : radius + 1;
-    const key = `${pcx},${pcz},${radius},${keep},${riding}`;
+    const source = chunkSource?.available() ? chunkSource : null;
+    const low = quality.tier !== "desktop";
+    const reducedAt = (cx: number, cz: number, key: string): boolean =>
+      low && Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > LOAD_RADIUS && !(riding && stationChunks.has(key));
+    const key = `${pcx},${pcz},${radius},${keep},${riding},${low},${!!source}`;
     if (key !== chunkWindow) {
       chunkWindow = key;
+      if (!source) pendingChunks.clear();
       const wanted = new Map<string, (typeof chunkQueue)[number]>();
       for (let dz = -radius; dz <= radius; dz++) {
         for (let dx = -radius; dx <= radius; dx++) {
           const cx = pcx + dx, cz = pcz + dz;
           const key = chunkKey(cx, cz);
-          wanted.set(key, { cx, cz, key, distance: dx * dx + dz * dz });
+          wanted.set(key, { cx, cz, key, distance: dx * dx + dz * dz, reduced: reducedAt(cx, cz, key) });
         }
       }
       if (riding) for (const [key, coords] of stationChunks) {
-        if (!wanted.has(key)) wanted.set(key, { ...coords, key, distance: Infinity });
+        if (!wanted.has(key)) wanted.set(key, { ...coords, key, distance: Infinity, reduced: false });
       }
       chunkQueue = [...wanted.values()].sort((a, b) => a.distance - b.distance);
       chunkCursor = 0;
@@ -373,36 +391,38 @@ export function createStage(
           scene.remove(chunk.object);
           chunk.dispose();
           chunks.delete(key);
+          reducedChunks.delete(key);
           pruneProgress = true;
         }
       }
     }
-    if (chunkSource) {
-      const perFrame = quality.tier === "desktop" ? CHUNKS_MESHED_PER_FRAME : 1;
-      for (const arrived of chunkSource.take(perFrame)) {
+    if (source) {
+      const perFrame = chunks.size === 0 ? Infinity : quality.tier === "desktop" ? CHUNKS_MESHED_PER_FRAME : 1;
+      for (const arrived of source.take(perFrame)) {
         const key = chunkKey(arrived.cx, arrived.cz);
         pendingChunks.delete(key);
         const wanted = Math.max(Math.abs(arrived.cx - pcx), Math.abs(arrived.cz - pcz)) <= keep || (riding && stationChunks.has(key));
-        if (wanted && !chunks.has(key)) addChunk(key, meshChunk(terrain, arrived.data, shownProgress));
+        const reduced = arrived.data.reduced;
+        if (wanted && (!chunks.has(key) || (!reduced && reducedChunks.has(key)))) {
+          addChunk(key, meshChunk(terrain, arrived.data, shownProgress), reduced);
+        }
+        // A wide-view request can finish after the player has moved closer.
+        if (wanted && reduced && !reducedAt(arrived.cx, arrived.cz, key)) chunkCursor = 0;
       }
     }
-    if (chunkSource && chunks.size > 0) {
-      while (chunkCursor < chunkQueue.length && chunkSource.outstanding() < CHUNKS_IN_FLIGHT) {
-        const { key, cx, cz } = chunkQueue[chunkCursor++]!;
-        if (chunks.has(key) || pendingChunks.has(key)) continue;
+    if (source && chunks.size > 0) {
+      while (chunkCursor < chunkQueue.length && source.available() && source.outstanding() < CHUNKS_IN_FLIGHT) {
+        const { key, cx, cz, reduced } = chunkQueue[chunkCursor++]!;
+        if ((chunks.has(key) && (reduced || !reducedChunks.has(key))) || pendingChunks.has(key)) continue;
         pendingChunks.add(key);
-        chunkSource.request(cx, cz);
+        source.request(cx, cz, reduced);
       }
     } else {
       const first = chunks.size === 0;
       if (first && quality.tier !== "desktop") {
         // Build the ground that can enter the opening view. Build the offscreen margin later.
-        const halfWidth = VIEW_SIZE * aspect / 2 + CHUNK_SIZE * Math.SQRT1_2;
-        const halfHeight = VIEW_SIZE / 2 + CHUNK_SIZE / Math.sqrt(6) + 2;
         for (const { key, cx, cz } of chunkQueue) {
-          const dx = (cx + 0.5) * CHUNK_SIZE - centre.x;
-          const dz = (cz + 0.5) * CHUNK_SIZE - centre.z;
-          if (Math.abs(dx - dz) * Math.SQRT1_2 > halfWidth || Math.abs(dx + dz) / Math.sqrt(6) > halfHeight) continue;
+          if (!inOpeningView(cx, cz, centre, aspect, VIEW_SIZE)) continue;
           addChunk(key, buildChunk(terrain, cx, cz, shownProgress, monuments));
         }
         if (chunks.size > 0) return;
@@ -411,9 +431,9 @@ export function createStage(
         : quality.tier !== "desktop" ? 1 : zoom > 0 ? CHUNKS_PER_FRAME_WIDE : CHUNKS_PER_FRAME;
       let built = 0;
       while (chunkCursor < chunkQueue.length && built < budget) {
-        const { key, cx, cz } = chunkQueue[chunkCursor++]!;
-        if (chunks.has(key)) continue;
-        addChunk(key, buildChunk(terrain, cx, cz, shownProgress, monuments));
+        const { key, cx, cz, reduced } = chunkQueue[chunkCursor++]!;
+        if (chunks.has(key) && (reduced || !reducedChunks.has(key))) continue;
+        addChunk(key, buildChunk(terrain, cx, cz, shownProgress, monuments, reduced), reduced);
         built++;
       }
     }
@@ -633,13 +653,14 @@ export function createStage(
     appendObstaclesNear(x, z, reach, out) {
       for (const shrine of shrines.values()) shrine.appendObstaclesNear?.(x, z, reach, out);
       sightings.appendObstaclesNear(x, z, reach, out);
+      if (!railwayMesh && railway && railwayClearance(railway, x, z) < reach + 6) prepareRailway();
       for (const post of railwayMesh?.posts ?? []) {
         if (Math.hypot(post.x - x, post.z - z) <= reach + post.r) out.push(post);
       }
     },
     railwayReady() {
       if (!fujiVista?.ready()) return false;
-      for (const key of stationChunks.keys()) if (!chunks.has(key)) return false;
+      for (const key of stationChunks.keys()) if (!chunks.has(key) || reducedChunks.has(key)) return false;
       return true;
     },
     render(dt, view) {
@@ -692,7 +713,10 @@ export function createStage(
       const viewSize = photo ? photoSize : VIEW_SIZE + (WIDE_VIEW_SIZE - VIEW_SIZE) * zoom;
       // What the isometric view would need to cover the same ground; things that cull by screen size use this.
       const cullSize = photo ? Math.max(viewSize, photoExtent / 1.24) : viewSize;
-      if (riding) fujiVista?.load();
+      if (riding) {
+        prepareRailway();
+        fujiVista?.load();
+      }
       if (view.train?.windowView && fujiVista) {
         wasAtWindow = true;
         fujiVista.render(renderer, view.train, clock);
@@ -732,6 +756,8 @@ export function createStage(
       streamChunks(centre, Math.max(zoom, requestedZoom), riding);
       perfMark("streamChunks");
       streamShrines(centre);
+      const railDistance = railway ? railwayClearance(railway, centre.x, centre.z) : Infinity;
+      if (railDistance < 115) prepareRailway();
       pruneShownProgress();
       perfMark("streamShrines");
       updateProgress(dt);
@@ -741,7 +767,7 @@ export function createStage(
       updateHirosaki(clock, sceneryPixelScale, centre);
       perfMark("scenery");
       if (railway && railwayMesh) {
-        const visible = riding || railwayClearance(railway, centre.x, centre.z) < 85;
+        const visible = riding || railDistance < 85;
         railwayMesh.root.visible = visible;
         if (visible) {
           railwayMesh.update(view.train, view.parkedTrain ?? railway.stations[0].distance, railwayPowered(railway, view.state), shownProgress);

@@ -9,6 +9,13 @@ export type QualityTier = "desktop" | "phone" | "low";
 /** A tier, or "auto" to detect it and let the frame governor adjust. */
 export type QualityChoice = QualityTier | "auto";
 
+/** Auto avoids rendering at the panel's full refresh rate on touch-first devices. */
+export function frameRateLimit(choice: number | "auto", device: DeviceTraits): number {
+  if (choice !== "auto") return choice;
+  if (!device.coarsePointer) return 0;
+  return renderQuality(device).tier === "low" ? 30 : 60;
+}
+
 export interface RenderQuality {
   readonly tier: QualityTier;
   /** Starting pixel ratio cap; the screen's own ratio applies when it is lower. */
@@ -45,7 +52,10 @@ export const QUALITY_TIERS: Readonly<Record<QualityTier, RenderQuality>> = {
 };
 
 export function renderQuality(device: DeviceTraits): RenderQuality {
-  if (!device.coarsePointer) return QUALITY_TIERS.desktop;
+  if (!device.coarsePointer) {
+    const limited = (device.cores > 0 && device.cores <= 2) || (device.memoryGb > 0 && device.memoryGb <= 4);
+    return limited ? QUALITY_TIERS.phone : QUALITY_TIERS.desktop;
+  }
   const lowEnd = (device.cores > 0 && device.cores <= 4) || (device.memoryGb > 0 && device.memoryGb <= 2);
   return lowEnd ? QUALITY_TIERS.low : QUALITY_TIERS.phone;
 }

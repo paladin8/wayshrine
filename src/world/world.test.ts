@@ -18,6 +18,15 @@ vi.setConfig({ testTimeout: 120_000 });
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => `seed-${i}`);
 
+it("reuses a transferred macro plan without changing region generation", () => {
+  const original = createWorld("transferred-layout");
+  const prepared = createWorld(original.seed, "graded", structuredClone(original.plan));
+  expect(prepared.landmarks).toEqual(original.landmarks);
+  for (const [x, z] of [[0, 0], [-80, 180], [1100, 560], [-330, -750]] as const) {
+    expect(prepared.regionAt(x, z)).toEqual(original.regionAt(x, z));
+  }
+});
+
 describe("createWorld", () => {
   it("is deterministic per seed", () => {
     const a = createWorld("x");
